@@ -15,7 +15,6 @@ const TYPE_LABEL: Record<string, string> = { VIDANGE: 'Vidange', REPARATION: 'R�
 const FORM_VIDE = { vehiculeId: '', type: 'VIDANGE', date: '', kilometrage: '', cout: '', prestataire: '', description: '', prochaineDateRappel: '', observations: '' };
 
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('fr-FR') : '-';
-const fmtMontant = (n: any) => n != null ? `${new Intl.NumberFormat('fr-FR').format(Number(n))} FCFA` : '-';
 
 const joursRestants = (d: any) => d ? Math.ceil((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000) : null;
 const urgenceClasse = (j: number | null) => {
@@ -163,7 +162,7 @@ export default function MaintenancePage() {
               <button onClick={() => setShowModal(false)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-surface-700"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="label">Véhicule *</label>
                   <select value={form.vehiculeId} onChange={e => setForm({ ...form, vehiculeId: e.target.value })} className="input-field" required>
@@ -177,7 +176,7 @@ export default function MaintenancePage() {
                 <div><label className="label">Date *</label><input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className="input-field" required /></div>
                 <div><label className="label">Kilométrage</label><input type="number" value={form.kilometrage} onChange={e => setForm({ ...form, kilometrage: e.target.value })} className="input-field" /></div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div><label className="label">Coût (FCFA)</label><input type="number" value={form.cout} onChange={e => setForm({ ...form, cout: e.target.value })} className="input-field" /></div>
                 <div><label className="label">Prestataire</label><input type="text" value={form.prestataire} onChange={e => setForm({ ...form, prestataire: e.target.value })} className="input-field" /></div>
               </div>
