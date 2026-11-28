@@ -9,6 +9,10 @@
  * Usage (depuis backend/) :
  *   DATABASE_URL=<base> npx ts-node --transpile-only scripts/etl/importer-2026.ts [--appliquer] [--societe=ETL]
  *                                              [--dir2026="C:\...\ETL 2026"] [--dir2025="C:\...\ETL"]
+ *   Mise à jour avec l'export du 24/11/2026 (dossier « dossier etl 2026 », autres noms de fichiers, 2020-2026 mélangés) :
+ *                                              [--maj="C:\Users\SANOGO\Desktop\dossier etl 2026"]
+ *   En mode --maj, les fichiers « base 2025 » et « 2026 » sont fusionnés sans doublon (clé : numéro) ; la fusion des
+ *   clients reste calculée sur --dir2025 (ancien dossier ETL) pour rester cohérente avec la reprise déjà en base.
  *
  * Sans --appliquer : simulation (lecture de la base, aucune écriture). Une base non locale est refusée dans les deux
  * modes sans ETL_AUTORISER_DISTANT=OUI_PRODUCTION. Relançable : un objet déjà présent (numéro, code) est ignoré.
@@ -30,7 +34,16 @@ const opt = (nom: string, defaut: string) => args.find((a) => a.startsWith(`--${
 const CODE_SOCIETE = opt('societe', 'ETL');
 const DIR26 = opt('dir2026', 'C:\\Users\\SANOGO\\Desktop\\ETL 2026');
 const DIR25 = opt('dir2025', 'C:\\Users\\SANOGO\\Desktop\\ETL');
-const SORTIE = path.resolve(__dirname, '..', '..', 'logs', 'etl-2026');
+const MAJ = opt('maj', '');
+const SORTIE = path.resolve(__dirname, '..', '..', 'logs', MAJ ? 'etl-maj-2026-11-24' : 'etl-2026');
+/** Lecture d'un fichier éventuellement absent (mise à jour partielle). */
+const lireSiExiste = (dir: string, nom: string): Row[] => (fs.existsSync(path.join(dir, `${nom}.xlsx`)) ? lire(dir, nom) : []);
+/** Fusion de plusieurs sources : la première occurrence d'une clé l'emporte. */
+function fusionner(sources: Row[][], cle: (r: Row) => string | null): Row[] {
+  const vus = new Set<string>(); const res: Row[] = [];
+  for (const rows of sources) for (const r of rows) { const k = cle(r); if (k === null) { res.push(r); continue; } if (vus.has(k)) continue; vus.add(k); res.push(r); }
+  return res;
+}
 
 const prisma = new PrismaClient();
 const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, ' ');
@@ -71,23 +84,26 @@ const sansEspaces = (s: string | null) => norm(s).replace(/ /g, '');
 
 async function main() {
   garde();
-  console.log(`Source 2026 : ${DIR26}\nSource 2025 (fusion des clients) : ${DIR25}\nSociété : ${CODE_SOCIETE}\n`);
+  console.log(`Source 2026 : ${MAJ || DIR26}${MAJ ? ' (mode mise à jour)' : ''}\nSource 2025 (fusion des clients) : ${DIR25}\nSociété : ${CODE_SOCIETE}\n`);
   const societe = await prisma.societe.findUnique({ where: { code: CODE_SOCIETE } });
   if (!societe) { console.error(`Société « ${CODE_SOCIETE} » introuvable : la reprise de 2025 doit être faite d'abord.`); process.exit(1); }
   const societeId = societe.id;
 
   // ---------- Sources ----------
-  const clients6 = lire(DIR26, 'CLIENT2026').filter((r) => str(r.NumInterneClient));
-  const dossiers6 = lire(DIR26, 'DOSSIER 2026');
-  const dossiersOffre = lire(DIR26, 'DOSSIER OFFRE');
-  const facs6 = lire(DIR26, 'FACTURE2026').filter((r) => str(r.NumFact));
-  const detFac6 = lire(DIR26, 'DETAIL FACTURE 2026');
-  const pros6 = lire(DIR26, 'PROFORMA2026');
-  const detPro6 = lire(DIR26, 'DETAIL PROFORMA 2026');
-  const offres6 = lire(DIR26, 'OFFRE2026 VRAI').filter((r) => str(r.NumPro));
-  const detOffre6 = lire(DIR26, 'OFFRE2026');
-  const cautions6 = lire(DIR26, 'CAUTION2026');
-  const rubriques6 = lire(DIR26, 'RUBRIQUE');
+  const L = (ancien: string, ...nouveaux: string[]): Row[][] => (MAJ ? nouveaux.map((n) => lireSiExiste(MAJ, n)) : [lire(DIR26, ancien)]);
+  // « N° Enr. » n'est pas unique d'un fichier à l'autre : la clé d'une ligne est (document, N° Enr.)
+  const cleLigne = (champ: string) => (r: Row) => (str(r['N° Enr.']) ? `${str(r[champ]) ?? ''}|${r['N° Enr.']}` : null);
+  const clients6 = fusionner(L('CLIENT2026', 'Client 2026'), (r) => str(r.NumInterneClient)).filter((r) => str(r.NumInterneClient));
+  const dossiers6 = fusionner(L('DOSSIER 2026', 'Dossier 2026', 'Dossier 2025'), (r) => str(r.NumDossier));
+  const dossiersOffre = fusionner(L('DOSSIER OFFRE', 'Dossier offre'), (r) => str(r.NumDossier));
+  const facs6 = fusionner(L('FACTURE2026', 'FactureClient', 'Facture base 2025'), (r) => str(r.NumFact)).filter((r) => str(r.NumFact));
+  const detFac6 = fusionner(L('DETAIL FACTURE 2026', 'Detail facture', 'Detail Facture base 2025'), cleLigne('NumFact'));
+  const pros6 = fusionner(L('PROFORMA2026', 'Proforma', 'Proforma base 2025'), (r) => str(r.NumPro));
+  const detPro6 = fusionner(L('DETAIL PROFORMA 2026', 'Detail proforma', 'Detail Facture PROFORMA2025'), cleLigne('NumPro'));
+  const offres6 = fusionner(L('OFFRE2026 VRAI', 'Offre'), (r) => str(r.NumPro)).filter((r) => str(r.NumPro));
+  const detOffre6 = fusionner(L('OFFRE2026', 'Detail offre'), cleLigne('NumPro'));
+  const cautions6 = MAJ ? lireSiExiste(MAJ, 'Caution 2026') : lire(DIR26, 'CAUTION2026');
+  const rubriques6 = fusionner(L('RUBRIQUE', 'Rubrique pour proforma facture offre'), (r) => str(r.IDRubrique));
   const clients5 = lire(DIR25, 'Table Client');
   const dossiers5 = lire(DIR25, 'Dossier 2025');
 

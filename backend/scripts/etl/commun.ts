@@ -1,5 +1,6 @@
 /** Utilitaires partagés par les scripts ETL (lecture Excel, normalisation). */
 import * as XLSX from 'xlsx';
+import * as fs from 'fs';
 import * as path from 'path';
 
 export type Row = Record<string, any>;
@@ -145,8 +146,25 @@ export function exigerHoteAttendu(hote: string) {
     console.error(`REFUS : base ${hote}. Définir ETL_HOTE_ATTENDU avec l'identifiant du projet visé (ex. $env:ETL_HOTE_ATTENDU="sehujboqpihrrkfortte").`);
     process.exit(1);
   }
-  if (!hote.includes(attendu)) {
+  // Avec le pooler Supabase, l'identifiant du projet est dans le nom d'utilisateur (postgres.<projet>), pas dans l'hôte.
+  const utilisateur = (process.env.DATABASE_URL || '').match(/\/\/([^:@/]+)(?::[^@]*)?@/)?.[1] ?? '';
+  if (!hote.includes(attendu) && !utilisateur.endsWith(`.${attendu}`)) {
     console.error(`REFUS : la base visée est ${hote}, mais ETL_HOTE_ATTENDU vaut « ${attendu} ». DATABASE_URL vient peut-être du fichier backend/.env : la définir dans cette fenêtre.`);
     process.exit(1);
   }
+}
+
+/** Paramètres propres à l'entreprise (noms de clients, créances) : gardés hors du dépôt, à côté de l'export. */
+export type ParametresReprise = {
+  alias: Record<string, string[]>;
+  creancesSansDossier: { client: string; numero: string; montant: number; date: string; echeance: string; objet: string; observations: string }[];
+};
+
+/** Arrêt immédiat si le fichier manque : sans les alias, la mise en solde effacerait des créances réelles. */
+export function lireParametres(dir: string): ParametresReprise {
+  const fichier = path.join(dir, 'parametres-reprise.json');
+  if (!fs.existsSync(fichier)) { console.error(`REFUS : fichier de paramètres absent (${fichier}).`); process.exit(1); }
+  const p = JSON.parse(fs.readFileSync(fichier, 'utf8')) as ParametresReprise;
+  if (!p.alias || !Array.isArray(p.creancesSansDossier)) { console.error(`REFUS : ${fichier} doit contenir « alias » et « creancesSansDossier ».`); process.exit(1); }
+  return p;
 }
