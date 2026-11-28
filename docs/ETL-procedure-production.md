@@ -158,3 +158,39 @@ Contrôles complémentaires :
 - [ ] Contrôle par sondage dans l'ERP sur 5 dossiers
 - [ ] Variables de connexion effacées
 - [ ] Étapes de la section 7 planifiées
+
+## 10. Mise à jour du 24/11/2026 (nouvel export « dossier etl 2026 »)
+
+Nouvel export de l'ancien logiciel (`C:\Users\SANOGO\Desktop\dossier etl 2026`). Les noms de fichiers changent et les fichiers « base 2025 » contiennent 2020-2026. Les deux scripts 2026 acceptent `--maj=<dossier>` : ils fusionnent les fichiers sans doublon (clé : numéro de dossier, facture, proforma, offre, dotation ; clé `ETL26-<N° Enr.>` pour le journal) et ne créent que ce qui manque en base. Aucune suppression, aucune modification des factures existantes (les écarts de TTC sont seulement signalés). Rapports dans `backend/logs/etl-maj-2026-11-24/`.
+
+Mêmes règles qu'aux sections 0 à 2 (sauvegarde, `DATABASE_URL` à la main, `ETL_HOTE_ATTENDU`). Ordre obligatoire, simulation puis `--appliquer` :
+
+```powershell
+npx tsx scripts/etl/importer-2026.ts --societe=ETL --maj="C:\Users\SANOGO\Desktop\dossier etl 2026"
+npx tsx scripts/etl/importer-2026-journal.ts --societe=ETL --maj="C:\Users\SANOGO\Desktop\dossier etl 2026"
+```
+
+Les anciens dossiers `ETL` et `ETL 2026` doivent rester en place (`--dir2025` sert à la fusion des clients et à reconnaître les copies du journal 2025).
+
+Ordre de grandeur attendu en simulation (estimé avant tout calcul sur la base) : environ 175 dossiers, 135 factures, 250 proformas, 30 offres, 5 clients, 446 dotations 2026 (+5 de 2025), 9 295 lignes de journal (dont 8 544 en 2026). Relire `rejets.csv`, puis relancer en simulation après `--appliquer` : 0 création.
+
+Limites connues : le dossier ne contient ni cautions 2026, ni « Transaction du jour 2026 » (journal de caisse), ni compagnies ; 29 lignes de règlement de l'ancien export ont disparu du nouveau (surtout des « paiements suivant budget » à 0 F, 2025) : elles restent en base ; quelques dates sont aberrantes (2000, 2028, 2052) et sont corrigées par la date de saisie ou rejetées.
+
+### 10.1 Mise en solde d'après l'état de créance (décision du 24/11/2026)
+
+Le classeur `c.xlsx` (feuille « ETAT DE CREANCE 2026 ») fait foi pour les créances clients. Les règlements anciens n'étant pas tous dans le journal, le reste à payer en base est très supérieur à la réalité avant cette étape. `solder-creances.ts` solde toute facture validée non couverte par l'état ; le solde de chaque client reste dû sur les factures des dossiers cités, puis sur les plus récentes. Les factures non validées sont laissées intactes. Aucun paiement n'est créé.
+
+Les correspondances de noms et les créances sans dossier sont lues dans `parametres-reprise.json`, placé dans le dossier de l'export et **jamais commité** (le dépôt est public). Sans ce fichier, les scripts s'arrêtent. À lancer **après** les deux imports ci-dessus :
+
+```powershell
+npx tsx scripts/etl/solder-creances.ts            # simulation, relire logs/etl-maj-2026-11-24/solde-creances-*.csv
+npx tsx scripts/etl/solder-creances.ts --appliquer
+```
+
+Fournisseurs : la feuille « DECAISMNT OK 2026 » ne liste que des charges à décaisser, pas les fournisseurs de transit ; elle n'est pas importée automatiquement.
+
+### 10.2 Finalisation (après la mise en solde)
+
+`finaliser-maj.ts` (simulation par défaut, puis `--appliquer`) : (1) passe en BROUILLON les factures que l'export marque non validées (montants inchangés) ; (2) pour chaque créance de l'état sans fiche ni dossier en base (`creancesSansDossier` du fichier de paramètres), crée le client et une facture de reprise (HT = TTC faute de détail, à régulariser). Relançable sans doublon. Après `solder-creances.ts --appliquer`, relancer `solder-creances.ts` en simulation : 0 modification, et le reste dû des factures validées doit concorder avec les soldes positifs de l'état.
+
+Restent hors périmètre : les charges de la feuille « DECAISMNT OK 2026 », à saisir comme dépenses ou dettes dans le module comptable si souhaité ; le changement du mot de passe de la base.

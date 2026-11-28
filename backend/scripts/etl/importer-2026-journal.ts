@@ -20,6 +20,12 @@
  *   DATABASE_URL=<base> npx ts-node --transpile-only scripts/etl/importer-2026-journal.ts [--appliquer]
  *        [--societe=ETL] [--dir2026="C:\...\ETL 2026"] [--dir2025="C:\...\ETL"]
  * Sans --appliquer : simulation. Base non locale refusée sans ETL_AUTORISER_DISTANT=OUI_PRODUCTION.
+ *
+ * Mise à jour avec l'export du 24/11/2026 : ajouter [--maj="C:\Users\SANOGO\Desktop\dossier etl 2026"].
+ * Le journal « Reglement base 2025 » couvre alors 2020-2026 : les lignes déjà dans l'ancien export 2025 (--dir2025,
+ * même N° Enr.) sont des copies et servent de référence ; toutes les autres sont traitées comme le journal 2026
+ * (clé ETL26-<N° Enr.>, donc relançable sans doublon). Les dotations manquantes (« Dotation BASE 2025 ») sont créées
+ * et rattachées aux nouvelles dépenses de dossier.
  */
 import 'dotenv/config';
 import { randomUUID } from 'crypto';
@@ -36,7 +42,8 @@ const opt = (nom: string, defaut: string) => args.find((a) => a.startsWith(`--${
 const CODE_SOCIETE = opt('societe', 'ETL');
 const DIR26 = opt('dir2026', 'C:\\Users\\SANOGO\\Desktop\\ETL 2026');
 const DIR25 = opt('dir2025', 'C:\\Users\\SANOGO\\Desktop\\ETL');
-const SORTIE = path.resolve(__dirname, '..', '..', 'logs', 'etl-2026');
+const MAJ = opt('maj', '');
+const SORTIE = path.resolve(__dirname, '..', '..', 'logs', MAJ ? 'etl-maj-2026-11-24' : 'etl-2026');
 const PREFIXE = 'ETL26-';
 
 const prisma = new PrismaClient();
@@ -67,15 +74,17 @@ const csv = (nom: string, entete: string[], lignes: (string | number)[][]) => {
 
 async function main() {
   garde();
-  console.log(`Source 2026 : ${DIR26}\nSource 2025 : ${DIR25}\nSociété : ${CODE_SOCIETE}\n`);
+  console.log(`Source 2026 : ${MAJ || DIR26}${MAJ ? ' (mode mise à jour)' : ''}\nSource 2025 : ${DIR25}\nSociété : ${CODE_SOCIETE}\n`);
   const societe = await prisma.societe.findUnique({ where: { code: CODE_SOCIETE } });
   if (!societe) { console.error(`Société « ${CODE_SOCIETE} » introuvable.`); process.exit(1); }
   const societeId = societe.id;
 
-  const rg6 = lire(DIR26, 'REGLEMENT 2026');
   const rg5 = lire(DIR25, 'Reglement');
+  const idsAnciens = new Set(rg5.map((r) => String(r['N° Enr.'])));
+  const rg6 = MAJ ? lire(MAJ, 'Reglement base 2025').filter((r) => !idsAnciens.has(String(r['N° Enr.']))) : lire(DIR26, 'REGLEMENT 2026');
+  const dotSrc = MAJ && fs.existsSync(path.join(MAJ, 'Dotation BASE 2025.xlsx')) ? lire(MAJ, 'Dotation BASE 2025') : [];
   const clients5 = lire(DIR25, 'Table Client'); const dossiers5 = lire(DIR25, 'Dossier 2025');
-  const clients6 = lire(DIR26, 'CLIENT2026').filter((r) => str(r.NumInterneClient));
+  const clients6 = (MAJ ? lire(MAJ, 'Client 2026') : lire(DIR26, 'CLIENT2026')).filter((r) => str(r.NumInterneClient));
   const fourn5 = lire(DIR25, 'Table Fournisseur');
 
   // ---------- Fusion des clients (même règle que la reprise des documents 2026) ----------
@@ -112,6 +121,17 @@ async function main() {
   const opExist = new Set((await prisma.operationFinanciere.findMany({ where: { societeId, numero: { startsWith: PREFIXE } }, select: { numero: true } })).map((o) => o.numero));
   const depExist = new Set((await prisma.depense.findMany({ where: { societeId, numero: { startsWith: PREFIXE } }, select: { numero: true } })).map((o) => o.numero));
   const paiExist = new Set((await prisma.paiement.findMany({ where: { numero: { startsWith: PREFIXE }, client: { societeId } }, select: { numero: true } })).map((o) => o.numero));
+
+  // ---------- Dotations manquantes (mise à jour) ----------
+  const dotDb = new Map((await prisma.dotation.findMany({ where: { societeId }, select: { id: true, numero: true } })).map((d) => [d.numero, d.id]));
+  const dotationId = new Map<string, string>(dotDb); const nouvDot: any[] = [];
+  const agentDe = (mat: string | null) => usersMail.get(`agent-${mat ?? 'INCONNU'}`.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@etl-import.local') ?? importUser;
+  for (const r of dotSrc) {
+    const n = str(r.NumDotation); if (!n || dotationId.has(n)) continue;
+    const id = randomUUID(); dotationId.set(n, id);
+    nouvDot.push({ id, societeId, numero: cut(n, 50), dateDotation: date(r.DateDotation) ?? new Date(), montant: num(r.Montant), motif: str(r.Motif), agentId: agentDe(str(r.Matricule)), createurId: importUser, statut: num(r.Valide) === 1 ? 'VALIDE' : 'ANNULE' });
+  }
+  if (dotSrc.length) console.log(`Dotations : ${dotSrc.length} lues, ${nouvDot.length} à créer, ${dotSrc.length - nouvDot.length} déjà présentes`);
 
   // ---------- Copies de la base 2025 (multi-ensemble) ----------
   const cle = (r: Row) => `${jour(date(r['DateRèglement']) ?? new Date(0))}|${str(r.NumCompte) ?? ''}|${Math.round(num(r['MontantReglé']))}|${Math.round(num(r.Depense))}`;
@@ -208,7 +228,7 @@ async function main() {
       ajusterSolde(montant); continue;
     }
     if (type === 'CAISSE' && s > 0 && str(r.NumFacture) && trouveDossier(r.NumFacture)) {
-      nouvDep.push({ id: randomUUID(), societeId, numero, dossierId: trouveDossier(r.NumFacture)!, caisseId: caisse.id, dotationId: null, dateDepense: d, categorie: cut(tt, 100), designation: cut(motif ?? tt, 500), montant: s, modePaiement: mode, reference: cut(str(r.NumCheque), 100), statut: 'VALIDE', createdAt: saisi ?? d });
+      nouvDep.push({ id: randomUUID(), societeId, numero, dossierId: trouveDossier(r.NumFacture)!, caisseId: caisse.id, dotationId: str(r.NumDotation) ? dotationId.get(str(r.NumDotation)!) ?? null : null, dateDepense: d, categorie: cut(tt, 100), designation: cut(motif ?? tt, 500), montant: s, modePaiement: mode, reference: cut(str(r.NumCheque), 100), statut: 'VALIDE', createdAt: saisi ?? d });
       compte('depense-dossier'); ajusterSolde(montant); continue;
     }
     const { op, cl } = construireOperation(numero, montant);
@@ -220,6 +240,7 @@ async function main() {
   console.log(`  ignorées : ${JSON.stringify(ignores)} ; déjà importées : ${dejaImportes}`);
   console.log(`  à créer : ${nouvOp.length} opérations, ${nouvDep.length} dépenses de dossier, ${nouvPai.length} paiements de facture, ${nouvT.length} comptes tiers`);
   console.log(`  classes : ${JSON.stringify(classes)} ; dont ${anterieures.length} lignes antérieures à 2026`);
+  await inserer('dotation', nouvDot);
   await inserer('compteTiers', nouvT);
   await inserer('operationFinanciere', nouvOp); await inserer('depense', nouvDep);
   await inserer('paiement', nouvPai); await inserer('paiementFacture', nouvPF);
