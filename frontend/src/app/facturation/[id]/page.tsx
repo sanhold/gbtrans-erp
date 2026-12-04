@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import AppLayout from '@/components/layout/AppLayout';
 import PickerField from '@/components/ui/PickerField';
+import DepensesAssociees from '@/components/facturation/DepensesAssociees';
 import { getSocieteBranding } from '@/lib/generatePDF';
 import api, { facturesApi, financeApi } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -57,6 +58,9 @@ export default function FactureDetailPage() {
   const [paiementForm, setPaiementForm] = useState({ montant: '', modePaiement: 'ESPECES', reference: '', banque: '', compte: '' });
   const [numeroNormalise, setNumeroNormalise] = useState('');
   const [savingNumeroNormalise, setSavingNumeroNormalise] = useState(false);
+  const [showDepenses, setShowDepenses] = useState(false);
+  const [depensesSel, setDepensesSel] = useState<string[]>([]);
+  const [savingDepenses, setSavingDepenses] = useState(false);
   const [showAvoir, setShowAvoir] = useState(false);
   const [motifAvoir, setMotifAvoir] = useState('');
   const [creatingAvoir, setCreatingAvoir] = useState(false);
@@ -138,6 +142,18 @@ export default function FactureDetailPage() {
       load();
     } catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
     finally { setValidating(false); }
+  };
+
+  const ouvrirDepenses = () => { setDepensesSel((facture.depensesAssociees || []).map((d: any) => d.id)); setShowDepenses(true); };
+  const enregistrerDepenses = async () => {
+    setSavingDepenses(true);
+    try {
+      await facturesApi.definirDepenses(facture.id, depensesSel);
+      toast.success('Dépenses associées mises à jour');
+      setShowDepenses(false);
+      await load();
+    } catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
+    finally { setSavingDepenses(false); }
   };
 
   const openPaiementModal = async () => {
@@ -551,6 +567,44 @@ export default function FactureDetailPage() {
             </div>
           )}
         </div>
+        {/* Dépenses du dossier associées (justification, hors lignes de facture) */}
+        {facture.dossierId && (
+          <div className="card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wide">Dépenses associées ({(facture.depensesAssociees || []).length})</h3>
+              {facture.statut !== 'ANNULEE' && hasPermission('FACTURATION:MODIFIER') && (
+                <button type="button" onClick={ouvrirDepenses} className="btn-secondary text-sm">Associer / retirer des dépenses</button>
+              )}
+            </div>
+            {(facture.depensesAssociees || []).length === 0 ? (
+              <p className="text-sm text-gray-500">Aucune dépense associée. Les dépenses du dossier non associées restent disponibles pour cette facture ou la suivante.</p>
+            ) : (
+              <div className="table-container">
+                <table className="w-full text-sm">
+                  <thead><tr>
+                    <th className="table-header">N°</th><th className="table-header">Date</th><th className="table-header">Catégorie</th>
+                    <th className="table-header">Désignation</th><th className="table-header text-right">Montant</th>
+                  </tr></thead>
+                  <tbody>
+                    {facture.depensesAssociees.map((d: any) => (
+                      <tr key={d.id} className="table-row">
+                        <td className="table-cell font-mono text-xs" data-label="N°">{d.numero}</td>
+                        <td className="table-cell text-xs" data-label="Date">{new Date(d.dateDepense).toLocaleDateString('fr-FR')}</td>
+                        <td className="table-cell" data-label="Catégorie">{d.categorie}</td>
+                        <td className="table-cell" data-label="Désignation">{d.designation}</td>
+                        <td className="table-cell text-right font-mono" data-label="Montant">{fmt(Number(d.montant))}</td>
+                      </tr>
+                    ))}
+                    <tr className="table-row font-semibold">
+                      <td className="table-cell text-right" colSpan={4}>Total des dépenses associées (hors facture)</td>
+                      <td className="table-cell text-right font-mono">{fmt(facture.depensesAssociees.reduce((s: number, d: any) => s + Number(d.montant), 0))}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modal Catalogue */}
@@ -589,6 +643,23 @@ export default function FactureDetailPage() {
               })}
             </div>
             <div className="flex justify-end border-t border-gray-200 p-3 dark:border-surface-700"><button onClick={() => setShowCatalogue(false)} className="btn-primary w-full sm:w-auto">Fermer</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Dépenses associées */}
+      {showDepenses && facture.dossierId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in p-4">
+          <div className="bg-white dark:bg-surface-800 rounded-xl shadow-elevated w-full max-w-3xl">
+            <div className="p-4 border-b border-gray-100 dark:border-surface-700">
+              <h3 className="font-bold text-lg">Dépenses du dossier</h3>
+              <p className="text-xs text-gray-500">Les dépenses cochées sont associées à cette facture ; les autres restent disponibles pour une prochaine facture.</p>
+            </div>
+            <DepensesAssociees dossierId={facture.dossierId} factureId={facture.id} selection={depensesSel} onChange={setDepensesSel} />
+            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 dark:border-surface-700">
+              <button type="button" onClick={() => setShowDepenses(false)} className="btn-secondary">Annuler</button>
+              <button type="button" onClick={enregistrerDepenses} disabled={savingDepenses} className="btn-primary disabled:opacity-50">{savingDepenses ? 'Enregistrement…' : 'Enregistrer'}</button>
+            </div>
           </div>
         </div>
       )}

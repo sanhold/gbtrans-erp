@@ -1203,6 +1203,9 @@ model Facture {
   @@index([societeId, statut, dateFacture])
   @@index([societeId, dateFacture])
   @@index([societeId, statut, dateEcheance])
+  /// Dépenses du dossier associées à cette facture (non incluses dans ses lignes).
+  depensesAssociees Depense[] @relation("FactureDepenses")
+
   @@index([clientId, statut])
   @@map("factures")
 }
@@ -1838,6 +1841,8 @@ model Depense {
   caisseId         String?
   compteBancaireId String?
   dotationId       String?
+  /// Facture à laquelle la dépense est associée (justification refacturée) ; null = pas encore facturée. N'est pas une ligne de facture.
+  factureId        String?
   dateDepense      DateTime     @default(now())
   categorie        String       @db.VarChar(100)
   designation      String       @db.VarChar(500)
@@ -1855,6 +1860,7 @@ model Depense {
   caisse         Caisse?         @relation(fields: [caisseId], references: [id])
   compteBancaire CompteBancaire? @relation(fields: [compteBancaireId], references: [id])
   dotation       Dotation?       @relation(fields: [dotationId], references: [id])
+  factureAssociee Facture?       @relation("FactureDepenses", fields: [factureId], references: [id], onDelete: SetNull)
   ecrituresEnAttente EcritureEnAttente[]
   decisionFne DecisionFne?
 
@@ -1865,6 +1871,7 @@ model Depense {
   @@index([caisseId])
   @@index([compteBancaireId])
   @@index([dotationId])
+  @@index([factureId])
   @@index([dateDepense])
   @@index([categorie])
   @@index([societeId, statut, dateDepense])

@@ -256,6 +256,10 @@ export const facturesApi = {
     api.get('/factures', { params }),
   get: (id: string) => api.get(`/factures/${id}`),
   create: (data: any) => api.post('/factures', data),
+  depensesDisponibles: (dossierId: string, factureId?: string) =>
+    api.get('/factures/depenses-disponibles', { params: { dossierId, factureId } }),
+  definirDepenses: (id: string, depenseIds: string[]) =>
+    api.put(`/factures/${id}/depenses`, { depenseIds }),
   valider: (id: string) => api.patch(`/factures/${id}/valider`),
   annuler: (id: string) => api.patch(`/factures/${id}/annuler`),
   creerAvoir: (id: string, motif: string) =>
