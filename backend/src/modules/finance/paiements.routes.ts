@@ -12,13 +12,20 @@ router.use(authenticate, requireSociete);
 // (un Paiement sans allocation PaiementFacture n'aurait pas de sens métier).
 router.get('/', authorize('FINANCE:LIRE'), async (req: AuthRequest, res: Response) => {
   try {
-    const { page = '1', limit = '20', clientId, modePaiement, statut, dateDebut, dateFin } = req.query;
+    const { page = '1', limit = '20', clientId, modePaiement, statut, dateDebut, dateFin, search } = req.query;
     const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
     const where: Prisma.PaiementWhereInput = {
       client: { societeId: req.user!.societeId },
       ...(clientId && { clientId: clientId as string }),
       ...(modePaiement && { modePaiement: modePaiement as any }),
       ...(statut && { statut: statut as any }),
+      ...(search && {
+        OR: [
+          { numero: { contains: String(search), mode: 'insensitive' as const } },
+          { client: { raisonSociale: { contains: String(search), mode: 'insensitive' as const } } },
+          { affectations: { some: { facture: { numero: { contains: String(search), mode: 'insensitive' as const } } } } },
+        ],
+      }),
       ...((dateDebut || dateFin) && {
         datePaiement: {
           ...(dateDebut && { gte: new Date(dateDebut as string) }),

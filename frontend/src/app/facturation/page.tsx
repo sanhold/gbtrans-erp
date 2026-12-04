@@ -1,6 +1,7 @@
 'use client';
 
 import PageHeader from '@/components/ui/PageHeader';
+import ChampRecherche from '@/components/ui/ChampRecherche';
 import SlidePanel from '@/components/ui/SlidePanel';
 import EmptyState from '@/components/ui/EmptyState';
 import FactureActions, { telechargerFacturePDF } from '@/components/facturation/FactureActions';
@@ -36,7 +37,7 @@ export default function FacturationPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
-  const [search] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<any>(null);
   const [transforming, setTransforming] = useState<string | null>(null);
@@ -65,10 +66,7 @@ export default function FacturationPage() {
     } catch { setProformasAttente([]); }
   };
 
-  // Volontaire : la recherche/les filtres ne declenchent le rechargement qu'a la validation du formulaire,
-  // pas a chaque frappe ; l'effet ne suit donc que la pagination.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadFactures(); }, [page, limit]);
+  useEffect(() => { loadFactures(); }, [page, limit, search]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadProformasAttente(); }, []);
 
   const changeLimit = (n: number) => { setLimit(n); setPage(1); };
@@ -123,6 +121,8 @@ export default function FacturationPage() {
             <div className="stat-card !p-4"><div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center"><svg className="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p className="text-[10px] text-gray-500 uppercase">En attente</p><p className="text-sm font-bold text-amber-600">{proformasAttente.length} proformas</p></div></div>
           </div>
         )}
+
+        <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="N° facture, client, objet…" />
 
         {/* Tabs */}
         <div className="flex gap-1 bg-gray-100 dark:bg-surface-700 rounded-lg p-1 w-fit">

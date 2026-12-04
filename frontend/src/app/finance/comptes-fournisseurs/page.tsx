@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import PageHeader from '@/components/ui/PageHeader';
+import ChampRecherche from '@/components/ui/ChampRecherche';
 import EmptyState from '@/components/ui/EmptyState';
 import ListeResponsive from '@/components/tables/ListeResponsive';
 import BoutonIcone, { IconeVoir } from '@/components/tables/BoutonIcone';
@@ -22,7 +23,9 @@ export default function ComptesFournisseursPage() {
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<any>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const { paged, page, setPage, pageSize, setPageSize, total, totalPages } = usePagination(rows);
+  const [recherche, setRecherche] = useState('');
+  const filtrees = recherche ? rows.filter(r => `${r.code ?? ''} ${r.raisonSociale ?? ''}`.toLowerCase().includes(recherche.toLowerCase())) : rows;
+  const { paged, page, setPage, pageSize, setPageSize, total, totalPages } = usePagination(filtrees);
 
   useEffect(() => {
     financeApi.comptesFournisseurs.list().then(r => setRows(r.data.data || [])).catch(() => setRows([])).finally(() => setLoading(false));
@@ -56,6 +59,7 @@ export default function ComptesFournisseursPage() {
             </>
           }
         />
+        <ChampRecherche value={recherche} onChange={v => { setRecherche(v); setPage(1); }} placeholder="Code ou nom…" />
         <ListeResponsive
           colonnes={[
             { cle: 'code', libelle: 'Code', texte: (r: any) => r.code, rendu: (r: any) => <Numero>{r.code}</Numero> },
