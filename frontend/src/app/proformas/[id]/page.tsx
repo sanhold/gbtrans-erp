@@ -229,8 +229,7 @@ export default function ProformaDetailPage() {
       <style jsx global>{`
         .pv-sheet-wrap { background:#0a1622; padding:28px 20px; border-radius:14px; display:flex; justify-content:center; overflow-x:auto; }
         @media (max-width:767px){ .pv-sheet-wrap{ padding:10px 4px; } }
-        .pv-sheet { width:210mm; flex-shrink:0; min-height:293mm; box-sizing:border-box; position:relative; background:#FFFFFF; color:#16232e;
-          padding:10mm 12mm; font-family:'Segoe UI',Arial,sans-serif; font-size:11px; box-shadow:0 16px 40px rgba(0,0,0,.4); }
+        .pv-sheet { width:210mm; flex-shrink:0; min-height:297mm; box-sizing:border-box; position:relative; background:#FFFFFF; box-shadow:0 16px 40px rgba(0,0,0,.4); }
       `}</style>
     </AppLayout>
   );
