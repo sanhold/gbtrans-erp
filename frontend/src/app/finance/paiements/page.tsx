@@ -8,6 +8,7 @@ import TablePagination from '@/components/tables/TablePagination';
 import DataTable, { type Colonne } from '@/components/tables/DataTable';
 import { Numero, Discret, Tiers, StatutPastille } from '@/components/tables/cellules';
 import PageHeader from '@/components/ui/PageHeader';
+import ChampRecherche from '@/components/ui/ChampRecherche';
 import EmptyState from '@/components/ui/EmptyState';
 import Modal from '@/components/ui/Modal';
 import FicheDetail from '@/components/ui/FicheDetail';
@@ -18,6 +19,7 @@ import { DEFAULT_PAGE_SIZE } from '@/lib/usePagination';
 export default function PaiementsPage() {
   const [paiements, setPaiements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
@@ -25,11 +27,11 @@ export default function PaiementsPage() {
 
   useEffect(() => {
     setLoading(true);
-    financeApi.paiements.list({ page, limit: pageSize })
+    financeApi.paiements.list({ page, limit: pageSize, search: search || undefined })
       .then(r => { setPaiements(r.data.data || []); setTotal(r.data.pagination?.total || 0); })
       .catch(() => setPaiements([]))
       .finally(() => setLoading(false));
-  }, [page, pageSize]);
+  }, [page, pageSize, search]);
 
   const changePageSize = (n: number) => { setPageSize(n); setPage(1); };
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -54,6 +56,7 @@ export default function PaiementsPage() {
     <AppLayout>
       <div className="space-y-3 sm:space-y-4">
         <PageHeader titre="Paiements" sousTitre="Historique des paiements clients" sousTitreMasqueMobile />
+        <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="N° paiement, client, facture…" />
 
         <div className="card !py-3 !px-4 bg-primary-50 dark:bg-primary-900/20 border-primary-100 dark:border-primary-800 text-sm text-primary-800 dark:text-primary-300">
           Les paiements sont enregistrés depuis la fiche facture (bouton « Enregistrer un paiement »). <Link href="/facturation" className="font-semibold underline">Aller à la Facturation</Link>
