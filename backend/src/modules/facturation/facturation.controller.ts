@@ -47,7 +47,7 @@ export class FacturationController {
 
   async valider(req: AuthRequest, res: Response): Promise<void> {
     try {
-      const facture = await service.valider(req.params.id, req.user!.societeId);
+      const facture = await service.valider(req.params.id, req.user!.societeId, `${req.user?.prenom || ''} ${req.user?.nom || ''}`.trim() || null);
       ApiResponse.success(res, facture, 'Facture validée');
     } catch (error: any) {
       ApiResponse.badRequest(res, error.message);

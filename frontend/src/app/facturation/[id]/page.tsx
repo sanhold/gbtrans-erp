@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import AppLayout from '@/components/layout/AppLayout';
 import PickerField from '@/components/ui/PickerField';
+import DepensesAssociees from '@/components/facturation/DepensesAssociees';
 import { getSocieteBranding } from '@/lib/generatePDF';
 import api, { facturesApi, financeApi } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -57,6 +58,9 @@ export default function FactureDetailPage() {
   const [paiementForm, setPaiementForm] = useState({ montant: '', modePaiement: 'ESPECES', reference: '', banque: '', compte: '' });
   const [numeroNormalise, setNumeroNormalise] = useState('');
   const [savingNumeroNormalise, setSavingNumeroNormalise] = useState(false);
+  const [showDepenses, setShowDepenses] = useState(false);
+  const [depensesSel, setDepensesSel] = useState<string[]>([]);
+  const [savingDepenses, setSavingDepenses] = useState(false);
   const [showAvoir, setShowAvoir] = useState(false);
   const [motifAvoir, setMotifAvoir] = useState('');
   const [creatingAvoir, setCreatingAvoir] = useState(false);
@@ -140,6 +144,18 @@ export default function FactureDetailPage() {
     finally { setValidating(false); }
   };
 
+  const ouvrirDepenses = () => { setDepensesSel((facture.depensesAssociees || []).map((d: any) => d.id)); setShowDepenses(true); };
+  const enregistrerDepenses = async () => {
+    setSavingDepenses(true);
+    try {
+      await facturesApi.definirDepenses(facture.id, depensesSel);
+      toast.success('Dépenses associées mises à jour');
+      setShowDepenses(false);
+      await load();
+    } catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
+    finally { setSavingDepenses(false); }
+  };
+
   const openPaiementModal = async () => {
     setPaiementForm({ montant: String(Number(facture.resteAPayer) || 0), modePaiement: 'ESPECES', reference: '', banque: '', compte: '' });
     setShowPaiement(true);
@@ -178,9 +194,9 @@ export default function FactureDetailPage() {
     if ((facture.numeroNormalise || '') === numeroNormalise.trim()) return;
     setSavingNumeroNormalise(true);
     try {
-      await facturesApi.updateNumeroNormalise(factureId, numeroNormalise.trim());
+      const r = await facturesApi.updateNumeroNormalise(factureId, numeroNormalise.trim());
       setFacture((prev: any) => prev ? { ...prev, numeroNormalise: numeroNormalise.trim() || null } : prev);
-      toast.success('Numéro de facture normalisée enregistré');
+      toast.success(r.data?.message || 'Numéro de facture normalisée enregistré');
     } catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
     finally { setSavingNumeroNormalise(false); }
   };
@@ -216,6 +232,12 @@ export default function FactureDetailPage() {
   if (!facture) return null;
 
   const lignes = facture.lignes || [];
+  const tvaParTaux: Record<string, { base: number; tva: number }> = {};
+  for (const l of lignes) {
+    if (!(l.estTVA || Number(l.montantTVA) > 0)) continue;
+    const k = String(Number(l.tauxTVA));
+    tvaParTaux[k] = { base: (tvaParTaux[k]?.base || 0) + Number(l.montantHT ?? l.prixUnitaire ?? 0), tva: (tvaParTaux[k]?.tva || 0) + Number(l.montantTVA || 0) };
+  }
   const categories = [...new Set(lignes.map((l: any) => l.categorie))].filter(Boolean) as string[];
   const groupedLignes = categories.map(cat => ({
     categorie: cat,
@@ -389,7 +411,7 @@ export default function FactureDetailPage() {
                       {group.lignes.map((l: any) => { n++; return (
                         <li key={l.id} className="px-3 py-2.5">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-[13px] leading-snug text-gray-800 dark:text-gray-200 min-w-0 break-words"><span className="text-gray-400 mr-1.5">{n}.</span>{l.designation}</p>
+                            <p className="text-[13px] leading-snug text-gray-800 dark:text-gray-200 min-w-0 break-words"><span className="text-gray-400 mr-1.5">{n}.</span>{l.designation}{(l.estTVA || Number(l.montantTVA) > 0) && <span title={`Ligne soumise à la TVA : ${Number(l.tauxTVA)} % = ${fmt(l.montantTVA)} F`} className="ml-1.5 inline-flex items-center rounded bg-amber-100 px-1 py-px align-middle text-[9px] font-extrabold tracking-wide text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">TVA {Number(l.tauxTVA)} % · {fmt(l.montantTVA)}</span>}</p>
                             {isBrouillon && (
                               <button onClick={() => handleDeleteLigne(l.id)} aria-label="Supprimer la ligne" className="text-red-400 hover:text-red-600 p-1 -m-1 flex-shrink-0">
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
@@ -439,7 +461,7 @@ export default function FactureDetailPage() {
                       {group.lignes.map((l: any) => { globalIndex++; return (
                         <tr key={l.id} className="border-t border-surface-100 dark:border-surface-700">
                           <td className="px-2 py-1.5 text-[10px] text-center text-gray-400 dark:text-gray-500">{globalIndex}</td>
-                          <td className="px-2 py-1.5 text-[11px] text-gray-700 dark:text-gray-300">{l.designation}</td>
+                          <td className="px-2 py-1.5 text-[11px] text-gray-700 dark:text-gray-300">{l.designation}{(l.estTVA || Number(l.montantTVA) > 0) && <span title={`Ligne soumise à la TVA : ${Number(l.tauxTVA)} % = ${fmt(l.montantTVA)} F`} className="ml-1.5 inline-flex items-center rounded bg-amber-100 px-1 py-px align-middle text-[9px] font-extrabold tracking-wide text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">TVA {Number(l.tauxTVA)} % · {fmt(l.montantTVA)}</span>}</td>
                           <td className="px-2 py-1.5 text-center font-mono text-[11px] text-gray-500 dark:text-gray-400">{Number(l.quantite || 1)}</td>
                           <td className="px-2 py-1.5 text-right font-mono text-[11px] font-semibold text-gray-900 dark:text-white">
                             {isBrouillon ? (
@@ -478,7 +500,10 @@ export default function FactureDetailPage() {
                   <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TOTAL HT</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantHT)}</td></tr>
                   {facture.montantPrestation ? <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">Montant Prestation</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantPrestation)}</td></tr> : null}
                   {facture.tvaPrestation ? <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA/Prestation</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.tvaPrestation)}</td></tr> : null}
-                  <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA (18%)</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantTVA)}</td></tr>
+                  <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantTVA)}</td></tr>
+                  {Object.entries(tvaParTaux).map(([taux, v]: any) => (
+                    <tr key={taux}><td className="px-3 py-1 text-[11px] text-amber-700 dark:text-amber-300">dont lignes à {taux} % (base {fmt(v.base)})</td><td className="px-3 py-1 text-right font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">{fmt(v.tva)}</td></tr>
+                  ))}
                   <tr>
                     <td colSpan={2} className="p-0">
                       <div className="bg-gradient-to-br from-primary-600 to-primary-800 text-white flex justify-between px-3 py-2 font-extrabold text-[13px]">
@@ -551,6 +576,44 @@ export default function FactureDetailPage() {
             </div>
           )}
         </div>
+        {/* Dépenses du dossier associées (justification, hors lignes de facture) */}
+        {facture.dossierId && (
+          <div className="card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wide">Dépenses associées ({(facture.depensesAssociees || []).length})</h3>
+              {facture.statut !== 'ANNULEE' && hasPermission('FACTURATION:MODIFIER') && (
+                <button type="button" onClick={ouvrirDepenses} className="btn-secondary text-sm">Associer / retirer des dépenses</button>
+              )}
+            </div>
+            {(facture.depensesAssociees || []).length === 0 ? (
+              <p className="text-sm text-gray-500">Aucune dépense associée. Les dépenses du dossier non associées restent disponibles pour cette facture ou la suivante.</p>
+            ) : (
+              <div className="table-container">
+                <table className="w-full text-sm">
+                  <thead><tr>
+                    <th className="table-header">N°</th><th className="table-header">Date</th><th className="table-header">Catégorie</th>
+                    <th className="table-header">Désignation</th><th className="table-header text-right">Montant</th>
+                  </tr></thead>
+                  <tbody>
+                    {facture.depensesAssociees.map((d: any) => (
+                      <tr key={d.id} className="table-row">
+                        <td className="table-cell font-mono text-xs" data-label="N°">{d.numero}</td>
+                        <td className="table-cell text-xs" data-label="Date">{new Date(d.dateDepense).toLocaleDateString('fr-FR')}</td>
+                        <td className="table-cell" data-label="Catégorie">{d.categorie}</td>
+                        <td className="table-cell" data-label="Désignation">{d.designation}</td>
+                        <td className="table-cell text-right font-mono" data-label="Montant">{fmt(Number(d.montant))}</td>
+                      </tr>
+                    ))}
+                    <tr className="table-row font-semibold">
+                      <td className="table-cell text-right" colSpan={4}>Total des dépenses associées (hors facture)</td>
+                      <td className="table-cell text-right font-mono">{fmt(facture.depensesAssociees.reduce((s: number, d: any) => s + Number(d.montant), 0))}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modal Catalogue */}
@@ -589,6 +652,23 @@ export default function FactureDetailPage() {
               })}
             </div>
             <div className="flex justify-end border-t border-gray-200 p-3 dark:border-surface-700"><button onClick={() => setShowCatalogue(false)} className="btn-primary w-full sm:w-auto">Fermer</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Dépenses associées */}
+      {showDepenses && facture.dossierId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in p-4">
+          <div className="bg-white dark:bg-surface-800 rounded-xl shadow-elevated w-full max-w-3xl">
+            <div className="p-4 border-b border-gray-100 dark:border-surface-700">
+              <h3 className="font-bold text-lg">Dépenses du dossier</h3>
+              <p className="text-xs text-gray-500">Les dépenses cochées sont associées à cette facture ; les autres restent disponibles pour une prochaine facture.</p>
+            </div>
+            <DepensesAssociees dossierId={facture.dossierId} factureId={facture.id} selection={depensesSel} onChange={setDepensesSel} />
+            <div className="flex justify-end gap-2 p-4 border-t border-gray-100 dark:border-surface-700">
+              <button type="button" onClick={() => setShowDepenses(false)} className="btn-secondary">Annuler</button>
+              <button type="button" onClick={enregistrerDepenses} disabled={savingDepenses} className="btn-primary disabled:opacity-50">{savingDepenses ? 'Enregistrement…' : 'Enregistrer'}</button>
+            </div>
           </div>
         </div>
       )}

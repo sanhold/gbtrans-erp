@@ -50,6 +50,7 @@ export const navGroups: NavGroup[] = [
     title: 'Général',
     items: [
       { name: 'Accueil', href: '/dashboard', icon: 'M4 4h6l2 2h8v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' },
+      { name: 'Direction', href: '/direction', icon: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
     ],
   },
   {

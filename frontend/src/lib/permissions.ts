@@ -12,6 +12,7 @@ export const ROUTE_MODULES: { href: string; module: string }[] = [
   { href: '/facturation-fournisseurs', module: 'FOURNISSEURS' },
   { href: '/facturation', module: 'FACTURATION' },
   { href: '/finance/etat-facturation-dossier', module: 'FACTURATION' },
+  { href: '/direction', module: 'FINANCE' },
   { href: '/finance', module: 'FINANCE' },
   { href: '/transactions', module: 'FINANCE' },
   { href: '/comptabilite', module: 'COMPTABILITE' },

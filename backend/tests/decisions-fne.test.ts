@@ -189,4 +189,46 @@ describe('File de décision (facture normalisée / comptabilité réelle / corbe
     expect(rest.body.data.restaures).toBe(1);
     expect((await prisma.ecritureEnAttente.findUniqueOrThrow({ where: { id: piece.id } })).statut).toBe('EN_ATTENTE');
   });
+
+  it('saisir le N° de facture normalisée sur une facture validée la crée dans la file FNE et dans les pièces à comptabiliser', async () => {
+    const client = await creerClient(A, 'Client FNE auto');
+    const f = await creerFacture(A, client.id, 80000);
+    await validerFacture(A, f.id);
+    const r = await api().patch(`/api/v1/factures/${f.id}/numero-normalise`).set(authHeader(A.token)).send({ numeroNormalise: 'FNE-AUTO-1' });
+    expect(r.status).toBe(200);
+
+    const d = await prisma.decisionFne.findFirstOrThrow({ where: { factureId: f.id } });
+    expect(d.statut).toBe('FACTURE_NORMALISEE');
+    expect(d.numeroFne).toBe('FNE-AUTO-1');
+    expect(await prisma.ecritureEnAttente.count({ where: { factureId: f.id, statut: 'EN_ATTENTE' } })).toBe(1);
+    expect((await liste(A, 'a-decider')).items.map(i => i.cle)).not.toContain(`FACTURE:${f.id}`);
+    expect((await liste(A, 'traitees')).items.find(i => i.numero === f.numero).decision.numeroFne).toBe('FNE-AUTO-1');
+
+    // corriger le numéro met à jour la décision sans créer de seconde pièce
+    await api().patch(`/api/v1/factures/${f.id}/numero-normalise`).set(authHeader(A.token)).send({ numeroNormalise: 'FNE-AUTO-2' });
+    expect((await prisma.decisionFne.findFirstOrThrow({ where: { factureId: f.id } })).numeroFne).toBe('FNE-AUTO-2');
+    expect(await prisma.ecritureEnAttente.count({ where: { factureId: f.id } })).toBe(1);
+  });
+
+  it('un numéro saisi sur un brouillon entre dans la file FNE à la validation', async () => {
+    const client = await creerClient(A, 'Client FNE brouillon');
+    const f = await creerFacture(A, client.id, 60000);
+    await api().patch(`/api/v1/factures/${f.id}/numero-normalise`).set(authHeader(A.token)).send({ numeroNormalise: 'FNE-BR-1' });
+    expect(await prisma.decisionFne.count({ where: { factureId: f.id } })).toBe(0);
+    await validerFacture(A, f.id);
+    const d = await prisma.decisionFne.findFirstOrThrow({ where: { factureId: f.id } });
+    expect(d.numeroFne).toBe('FNE-BR-1');
+    expect(await prisma.ecritureEnAttente.count({ where: { factureId: f.id, statut: 'EN_ATTENTE' } })).toBe(1);
+  });
+
+  it('un numéro saisi sur une facture déjà mise à la corbeille la remet en circuit', async () => {
+    const client = await creerClient(A, 'Client FNE corbeille');
+    const f = await creerFacture(A, client.id, 40000);
+    await validerFacture(A, f.id);
+    await decider(A, { items: [{ source: 'FACTURE', id: f.id }], decision: 'CORBEILLE', motif: 'Test' });
+    await api().patch(`/api/v1/factures/${f.id}/numero-normalise`).set(authHeader(A.token)).send({ numeroNormalise: 'FNE-CORB-1' });
+    const d = await prisma.decisionFne.findFirstOrThrow({ where: { factureId: f.id } });
+    expect(d.statut).toBe('FACTURE_NORMALISEE');
+    expect(await prisma.ecritureEnAttente.count({ where: { factureId: f.id, statut: 'EN_ATTENTE' } })).toBe(1);
+  });
 });

@@ -4,6 +4,7 @@ import { PaginationParams } from '../../types';
 import { Prisma, StatutFacture, TypeFacture } from '@prisma/client';
 import { STATUTS_DOSSIER_FERME } from '../../utils/dossierGuard';
 import { cacheSociete } from '../../utils/cacheMemoire';
+import { normaliserFactureAuto } from '../comptabilite/fneAuto';
 
 const STATUTS_FACTURE_PAYABLES: StatutFacture[] = ['VALIDEE', 'ENVOYEE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD', 'CONTENTIEUX'];
 const TYPES_FACTURE_PAYABLES: TypeFacture[] = ['FACTURE', 'DIVERSE'];
@@ -62,7 +63,11 @@ export class FacturationService {
       ? new Date(data.dateEcheance)
       : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    const facture = await prisma.facture.create({
+    const depenseIds: string[] = Array.from(new Set(Array.isArray(data.depenseIds) ? data.depenseIds.map(String) : []));
+    if (depenseIds.length && !data.dossierId) throw new Error('Des dépenses ne peuvent être associées qu\'à une facture liée à un dossier');
+
+    const facture = await prisma.$transaction(async (tx) => {
+    const creee = await tx.facture.create({
       data: {
         societeId,
         numero,
@@ -109,8 +114,55 @@ export class FacturationService {
         client: { select: { id: true, code: true, raisonSociale: true } },
       },
     });
+    if (depenseIds.length) await this.associerDepenses(tx, societeId, creee.id, data.dossierId, depenseIds);
+    return creee;
+    });
 
     return facture;
+  }
+
+  /**
+   * Associe des dépenses du dossier à une facture. Elles servent de justification (marquées sur la facture) mais
+   * ne sont pas des lignes de facture. Une dépense déjà associée à une autre facture est refusée.
+   */
+  private async associerDepenses(tx: Prisma.TransactionClient, societeId: string, factureId: string, dossierId: string, ids: string[]) {
+    if (!ids.length) return;
+    const r = await tx.depense.updateMany({
+      where: { id: { in: ids }, societeId, dossierId, statut: 'VALIDE', OR: [{ factureId: null }, { factureId }] },
+      data: { factureId },
+    });
+    if (r.count !== ids.length) throw new Error('Certaines dépenses sont introuvables, hors de ce dossier, annulées ou déjà associées à une autre facture');
+  }
+
+  /** Dépenses du dossier pas encore associées à une facture (à proposer à la facturation). */
+  async depensesDisponibles(societeId: string, dossierId: string, factureId?: string) {
+    return prisma.depense.findMany({
+      where: { societeId, dossierId, statut: 'VALIDE', OR: [{ factureId: null }, ...(factureId ? [{ factureId }] : [])] },
+      orderBy: [{ dateDepense: 'asc' }, { numero: 'asc' }],
+      select: { id: true, numero: true, dateDepense: true, categorie: true, designation: true, montant: true, factureId: true },
+    });
+  }
+
+  /** Remplace la liste des dépenses associées à une facture (les autres redeviennent disponibles). */
+  async definirDepenses(id: string, societeId: string, depenseIds: string[]) {
+    const facture = await prisma.facture.findFirst({ where: { id, societeId } });
+    if (!facture) throw new Error('Facture non trouvée');
+    if (!facture.dossierId) throw new Error('Cette facture n\'est pas liée à un dossier');
+    if (facture.statut === 'ANNULEE') throw new Error('Facture annulée : aucune dépense ne peut y être associée');
+    const ids = Array.from(new Set(depenseIds.map(String)));
+    await prisma.$transaction(async (tx) => {
+      await tx.depense.updateMany({ where: { factureId: id, societeId, id: { notIn: ids } }, data: { factureId: null } });
+      await this.associerDepenses(tx, societeId, id, facture.dossierId!, ids);
+    });
+    return this.depensesDeFacture(id, societeId);
+  }
+
+  async depensesDeFacture(factureId: string, societeId: string) {
+    return prisma.depense.findMany({
+      where: { factureId, societeId },
+      orderBy: [{ dateDepense: 'asc' }, { numero: 'asc' }],
+      select: { id: true, numero: true, dateDepense: true, categorie: true, designation: true, montant: true },
+    });
   }
 
   async findAll(societeId: string, pagination: PaginationParams, filters: any = {}) {
@@ -181,18 +233,24 @@ export class FacturationService {
         },
         avoirs: true,
         proforma: true,
+        depensesAssociees: {
+          orderBy: [{ dateDepense: 'asc' }, { numero: 'asc' }],
+          select: { id: true, numero: true, dateDepense: true, categorie: true, designation: true, montant: true },
+        },
       },
     });
   }
 
-  async valider(id: string, societeId: string) {
+  async valider(id: string, societeId: string, auteur?: string | null) {
     const facture = await prisma.facture.findFirst({ where: { id, societeId } });
     if (!facture) throw new Error('Facture non trouvée');
     if (facture.statut !== 'BROUILLON') throw new Error('Seule une facture brouillon peut être validée');
 
-    return prisma.facture.update({
-      where: { id },
-      data: { statut: 'VALIDEE' },
+    // Un numéro de facture normalisée déjà saisi sur le brouillon entre dans la file FNE dès la validation.
+    return prisma.$transaction(async (tx) => {
+      const maj = await tx.facture.update({ where: { id }, data: { statut: 'VALIDEE' } });
+      await normaliserFactureAuto(tx, societeId, id, auteur ?? null);
+      return maj;
     });
   }
 
@@ -202,10 +260,12 @@ export class FacturationService {
     if (facture.statut !== 'BROUILLON') {
       throw new Error('Seule une facture en brouillon peut être annulée directement ; pour une facture déjà validée, émettez un avoir');
     }
-    return prisma.facture.update({
-      where: { id },
-      data: { statut: 'ANNULEE' },
-    });
+    // Les dépenses associées redeviennent disponibles pour une nouvelle facture.
+    const [maj] = await prisma.$transaction([
+      prisma.facture.update({ where: { id }, data: { statut: 'ANNULEE' } }),
+      prisma.depense.updateMany({ where: { factureId: id, societeId }, data: { factureId: null } }),
+    ]);
+    return maj;
   }
 
   async creerAvoir(
@@ -232,6 +292,9 @@ export class FacturationService {
       if (['BROUILLON', 'ANNULEE'].includes(factureOrigine.statut)) {
         throw new Error(`Impossible de créer un avoir sur une facture ${factureOrigine.statut.toLowerCase()}`);
       }
+
+      // Un avoir remet les dépenses associées à disposition d'une nouvelle facture (dans la transaction : annulé en cas d'échec).
+      await tx.depense.updateMany({ where: { factureId: id, societeId }, data: { factureId: null } });
 
       // La TVA peut être portée soit par chaque ligne (tauxTVA > 0, factures saisies
       // directement), soit par une ligne dédiée estTVA:true à côté de lignes de prestation à
