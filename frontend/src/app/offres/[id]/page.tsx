@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AppLayout from '@/components/layout/AppLayout';
 import { offresApi } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
+import { downloadPDF, printDocument, buildOffreDocData } from '@/lib/generatePDF';
 import toast from 'react-hot-toast';
 
 const statutColors: Record<string, string> = {
@@ -23,6 +25,8 @@ export default function OffreDetailPage() {
   const [offre, setOffre] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const { hasPermission } = useAuthStore();
+  const canImprimer = hasPermission('OFFRES:IMPRIMER');
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +65,16 @@ export default function OffreDetailPage() {
     catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
   };
 
+  const handlePDF = async () => {
+    if (!canImprimer) { toast.error("Vous n'avez pas la permission d'imprimer/télécharger ce document"); return; }
+    try { await downloadPDF(buildOffreDocData(offre)); toast.success('PDF téléchargé'); } catch { toast.error('Erreur lors de la création du PDF'); }
+  };
+  const handleImprimer = async () => {
+    if (!canImprimer) { toast.error("Vous n'avez pas la permission d'imprimer/télécharger ce document"); return; }
+    const ok = await printDocument(buildOffreDocData(offre));
+    if (!ok) toast.error("Autorisez les fenêtres pop-up pour imprimer l'offre");
+  };
+
   if (loading) return <AppLayout><div className="flex justify-center py-20"><div className="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full" /></div></AppLayout>;
   if (!offre) return null;
 
@@ -80,6 +94,8 @@ export default function OffreDetailPage() {
             <p className="text-sm text-gray-500 mt-1">{offre.client?.raisonSociale} {offre.dossier && <>— Dossier <Link href={`/dossiers/${offre.dossier.id}`} className="text-primary-600 hover:underline">{offre.dossier.numeroPhysique || offre.dossier.numero}</Link></>}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <button onClick={handlePDF} disabled={!canImprimer} title={!canImprimer ? 'Permission requise : OFFRES:IMPRIMER' : undefined} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">Télécharger PDF</button>
+            <button onClick={handleImprimer} disabled={!canImprimer} title={!canImprimer ? 'Permission requise : OFFRES:IMPRIMER' : undefined} className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed">Imprimer</button>
             {offre.statut === 'BROUILLON' && <button disabled={busy} onClick={() => handleChangerStatut('ENVOYEE')} className="btn-secondary">Marquer envoyée</button>}
             {offre.statut === 'ENVOYEE' && <button disabled={busy} onClick={() => handleChangerStatut('ACCEPTEE')} className="btn-success">Marquer acceptée</button>}
             {offre.statut === 'ENVOYEE' && <button disabled={busy} onClick={() => handleChangerStatut('REFUSEE')} className="btn-danger">Marquer refusée</button>}
