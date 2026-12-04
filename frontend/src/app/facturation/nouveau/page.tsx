@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import AppLayout from '@/components/layout/AppLayout';
 import PickerField from '@/components/ui/PickerField';
+import DepensesAssociees from '@/components/facturation/DepensesAssociees';
 import api, { clientsApi, dossiersApi, facturesApi } from '@/lib/api';
 import { STATUTS_DOSSIER_FERME } from '@/lib/dossierStatut';
 import toast from 'react-hot-toast';
@@ -49,6 +50,8 @@ function NouvelleFactureForm() {
     objet: '', numeroNormalise: '', observations: '',
   });
   const [lignes, setLignes] = useState<LigneFactureForm[]>([]);
+  const [depenseIds, setDepenseIds] = useState<string[]>([]);
+  useEffect(() => { setDepenseIds([]); }, [form.dossierId]);
 
   useEffect(() => {
     Promise.all([
@@ -110,6 +113,7 @@ function NouvelleFactureForm() {
         objet: form.objet || undefined,
         numeroNormalise: form.numeroNormalise || undefined,
         observations: form.observations || undefined,
+        depenseIds: form.dossierId ? depenseIds : undefined,
         lignes: lignes.map(l => ({
           categorie: l.categorie || 'DIVERS',
           codePrestation: l.codePrestation || undefined,
@@ -182,6 +186,16 @@ function NouvelleFactureForm() {
             <textarea value={form.observations} onChange={e => setForm({ ...form, observations: e.target.value })} rows={2} className="input-field" />
           </div>
         </div>
+
+        {form.dossierId && (
+          <div className="card !p-0 overflow-hidden">
+            <div className="p-4 border-b border-gray-100 dark:border-surface-700">
+              <h2 className="font-bold text-gray-900 dark:text-white">Dépenses du dossier</h2>
+              <p className="text-xs text-gray-500">Cochez celles que cette facture justifie : elles seront marquées comme associées, sans être ajoutées aux prestations ni au montant. Les autres resteront disponibles pour une prochaine facture.</p>
+            </div>
+            <DepensesAssociees dossierId={form.dossierId} selection={depenseIds} onChange={setDepenseIds} />
+          </div>
+        )}
 
         <div className="card !p-0 overflow-hidden">
           <div className="p-4 border-b border-gray-100 dark:border-surface-700 flex items-center justify-between">

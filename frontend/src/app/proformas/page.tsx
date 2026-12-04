@@ -10,6 +10,7 @@ import DataTable, { type Colonne } from '@/components/tables/DataTable';
 import { Numero, Discret, Tronque, Tiers, Montant, StatutPastille, tonDepuisBadge } from '@/components/tables/cellules';
 import BoutonIcone, { IconeModifier, IconeSupprimer, IconeTelecharger } from '@/components/tables/BoutonIcone';
 import PageHeader from '@/components/ui/PageHeader';
+import ChampRecherche from '@/components/ui/ChampRecherche';
 import EmptyState from '@/components/ui/EmptyState';
 import api from '@/lib/api';
 import { downloadPDF } from '@/lib/generatePDF';
@@ -32,6 +33,7 @@ export default function ProformasPage() {
   const [proformas, setProformas] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -39,9 +41,9 @@ export default function ProformasPage() {
 
   const load = useCallback(() => {
     setLoading(true);
-    api.get('/proformas', { params: { page, limit: pageSize } }).then(r => { setProformas(r.data.data || []); setTotal(r.data.pagination?.total || 0); })
+    api.get('/proformas', { params: { page, limit: pageSize, search: search || undefined } }).then(r => { setProformas(r.data.data || []); setTotal(r.data.pagination?.total || 0); })
       .catch(() => {}).finally(() => setLoading(false));
-  }, [page, pageSize]);
+  }, [page, pageSize, search]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -114,6 +116,7 @@ export default function ProformasPage() {
             </Link>
           }
         />
+        <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="N° proforma, client, objet…" />
 
         <div className="hidden lg:block">
           <DataTable

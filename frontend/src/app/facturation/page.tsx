@@ -1,6 +1,7 @@
 'use client';
 
 import PageHeader from '@/components/ui/PageHeader';
+import ChampRecherche from '@/components/ui/ChampRecherche';
 import SlidePanel from '@/components/ui/SlidePanel';
 import EmptyState from '@/components/ui/EmptyState';
 import FactureActions, { telechargerFacturePDF } from '@/components/facturation/FactureActions';
@@ -36,7 +37,7 @@ export default function FacturationPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
-  const [search] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<any>(null);
   const [transforming, setTransforming] = useState<string | null>(null);
@@ -65,10 +66,7 @@ export default function FacturationPage() {
     } catch { setProformasAttente([]); }
   };
 
-  // Volontaire : la recherche/les filtres ne declenchent le rechargement qu'a la validation du formulaire,
-  // pas a chaque frappe ; l'effet ne suit donc que la pagination.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadFactures(); }, [page, limit]);
+  useEffect(() => { loadFactures(); }, [page, limit, search]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadProformasAttente(); }, []);
 
   const changeLimit = (n: number) => { setLimit(n); setPage(1); };
@@ -110,28 +108,30 @@ export default function FacturationPage() {
       <div className="space-y-3 sm:space-y-4">
         <PageHeader
           titre="Facturation"
-          sousTitre={`${total} facture(s) — ${proformasAttente.length} proforma(s) en attente`}
+          sousTitre={`${total} facture(s)`}
+          sousTitreMasqueMobile
+          centre={stats && (
+            <>
+              <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 text-[12.5px] dark:border-surface-600 dark:bg-surface-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-600" /><span className="text-gray-500">Facturé</span><b className="tabular-nums ">{fmt(Number(stats.totalFacture))} F</b></span>
+              <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 text-[12.5px] dark:border-surface-600 dark:bg-surface-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-green-600" /><span className="text-gray-500">Encaissé</span><b className="tabular-nums text-green-600">{fmt(Number(stats.totalEncaisse))} F</b></span>
+              <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 text-[12.5px] dark:border-surface-600 dark:bg-surface-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-600" /><span className="text-gray-500">Impayé</span><b className="tabular-nums text-red-600">{fmt(Number(stats.totalImpaye))} F</b></span>
+              <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 text-[12.5px] dark:border-surface-600 dark:bg-surface-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-500" /><span className="text-gray-500">Proformas</span><b className="tabular-nums text-amber-600">{proformasAttente.length}</b></span>
+            </>
+          )}
           actions={<Link href="/facturation/nouveau" className="btn-primary hidden lg:inline-flex">+ Nouvelle facture</Link>}
         />
 
-        {/* Stats */}
-        {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
-            <div className="stat-card !p-4"><div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center"><svg className="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg></div><div><p className="text-[10px] text-gray-500 uppercase">Facturé</p><p className="text-sm font-bold">{fmt(Number(stats.totalFacture))} F</p></div></div>
-            <div className="stat-card !p-4"><div className="w-9 h-9 rounded-lg bg-green-50 flex items-center justify-center"><svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p className="text-[10px] text-gray-500 uppercase">Encaissé</p><p className="text-sm font-bold text-green-600">{fmt(Number(stats.totalEncaisse))} F</p></div></div>
-            <div className="stat-card !p-4"><div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center"><svg className="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p className="text-[10px] text-gray-500 uppercase">Impayé</p><p className="text-sm font-bold text-red-600">{fmt(Number(stats.totalImpaye))} F</p></div></div>
-            <div className="stat-card !p-4"><div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center"><svg className="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p className="text-[10px] text-gray-500 uppercase">En attente</p><p className="text-sm font-bold text-amber-600">{proformasAttente.length} proformas</p></div></div>
-          </div>
-        )}
-
         {/* Tabs */}
-        <div className="flex gap-1 bg-gray-100 dark:bg-surface-700 rounded-lg p-1 w-fit">
-          <button onClick={() => setTab('factures')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'factures' ? 'bg-white dark:bg-surface-800 shadow text-primary-600' : 'text-gray-600'}`}>
-            Factures ({total})
-          </button>
-          <button onClick={() => setTab('attente')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'attente' ? 'bg-white dark:bg-surface-800 shadow text-amber-600' : 'text-gray-600'}`}>
-            En attente de facturation ({proformasAttente.length})
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-1 bg-gray-100 dark:bg-surface-700 rounded-lg p-1 w-fit">
+            <button onClick={() => setTab('factures')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'factures' ? 'bg-white dark:bg-surface-800 shadow text-primary-600' : 'text-gray-600'}`}>
+              Factures ({total})
+            </button>
+            <button onClick={() => setTab('attente')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'attente' ? 'bg-white dark:bg-surface-800 shadow text-amber-600' : 'text-gray-600'}`}>
+              En attente de facturation ({proformasAttente.length})
+            </button>
+          </div>
+          <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="N° facture, client, objet…" className="w-full sm:w-72" />
         </div>
 
         {/* Tab Factures */}
