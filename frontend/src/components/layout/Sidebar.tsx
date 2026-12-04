@@ -25,7 +25,7 @@ export interface NavItem {
   sousVisible?: boolean;
 }
 
-const CLE_GROUPES_OUVERTS = 'gbtrans.menu.groupesPlies';
+const CLE_GROUPES_OUVERTS = 'gbtrans.menu.groupesOuverts';
 const EVT_GROUPES = 'gbtrans:menu-groupes';
 function lireGroupesOuverts(): string {
   try { return window.localStorage.getItem(CLE_GROUPES_OUVERTS) || '[]'; } catch { return '[]'; }
@@ -99,9 +99,9 @@ export const navGroups: NavGroup[] = [
     title: 'Comptabilité',
     items: [
       { name: 'Plan comptable', href: '/comptabilite/plan-comptable', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
-      { name: 'Compta Auto', href: '/comptabilite/compta-auto', icon: 'M13 10V3L4 14h7v7l9-11h-7z', sousVisible: true, sous: sousMenu(BASE_AUTO, ONGLETS_AUTO) },
-      { name: 'Facture FNE Comptabilité', href: '/comptabilite/facture-fne', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z', sousVisible: true, sous: sousMenu(BASE_FNE, ONGLETS_FNE) },
-      { name: 'Compta Manuelle', href: '/compta-reel', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-5 9l2 2 4-4', sousVisible: true, sous: sousMenu(BASE_REEL, ONGLETS_REEL) },
+      { name: 'Compta Auto', href: '/comptabilite/compta-auto', icon: 'M13 10V3L4 14h7v7l9-11h-7z', sous: sousMenu(BASE_AUTO, ONGLETS_AUTO) },
+      { name: 'Facture FNE Comptabilité', href: '/comptabilite/facture-fne', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z', sous: sousMenu(BASE_FNE, ONGLETS_FNE) },
+      { name: 'Compta Manuelle', href: '/compta-reel', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-5 9l2 2 4-4', sous: sousMenu(BASE_REEL, ONGLETS_REEL) },
     ],
   },
   {
@@ -138,9 +138,9 @@ export default function Sidebar({ open = false, onClose = () => {}, collapsed = 
   // Rubriques à sous-menu (Compta Auto, Compta Manuelle) dépliées : on voit toutes les pages d'un coup d'œil, sans quitter le menu.
   const [sousOuverts, setSousOuverts] = useState<string[]>([]);
   const basculerSous = (href: string) => setSousOuverts((l) => (l.includes(href) ? l.filter((h) => h !== href) : [...l, href]));
-  // Groupes pliés (mémorisés). Par défaut, tout le menu est déplié.
+  // Groupes dépliés (mémorisés). Par défaut, tout le menu est regroupé (replié) ; seul le groupe de la page en cours s'ouvre.
   const ouvertsBrut = useSyncExternalStore(abonnerGroupes, lireGroupesOuverts, () => '[]');
-  const plies: string[] = (() => { try { const v = JSON.parse(ouvertsBrut); return Array.isArray(v) ? v : []; } catch { return []; } })();
+  const ouverts: string[] = (() => { try { const v = JSON.parse(ouvertsBrut); return Array.isArray(v) ? v : []; } catch { return []; } })();
   const basculerGroupe = useCallback((titre: string) => {
     const actuels: string[] = (() => { try { const v = JSON.parse(lireGroupesOuverts()); return Array.isArray(v) ? v : []; } catch { return []; } })();
     ecrireGroupesOuverts(actuels.includes(titre) ? actuels.filter((t) => t !== titre) : [...actuels, titre]);
@@ -160,13 +160,13 @@ export default function Sidebar({ open = false, onClose = () => {}, collapsed = 
     if (d) setBadges({ dossiers: d.totalDossiers, courriers: d.totalCourriers });
   }, [badgeStats]);
 
-  // Quand on change de page, le groupe qui la contient se déplie s'il était plié.
+  // Quand on change de page, le groupe qui la contient se déplie s'il était replié.
   useEffect(() => {
     const groupe = navGroups.find((g) => g.items.some((i) =>
       pathname === i.href || pathname?.startsWith(i.href + '/') || i.sous?.some((x) => pathname === x.href || pathname?.startsWith(x.href + '/'))));
     if (!groupe) return;
     const actuels: string[] = (() => { try { const v = JSON.parse(lireGroupesOuverts()); return Array.isArray(v) ? v : []; } catch { return []; } })();
-    if (actuels.includes(groupe.title)) ecrireGroupesOuverts(actuels.filter((t) => t !== groupe.title));
+    if (!actuels.includes(groupe.title)) ecrireGroupesOuverts([...actuels, groupe.title]);
   }, [pathname]);
 
   useEffect(() => {
@@ -232,7 +232,7 @@ export default function Sidebar({ open = false, onClose = () => {}, collapsed = 
 
           // En mode réduit (icônes seules) il n'y a pas de titres : tout reste visible.
           const pliable = visibleItems.length > 1;
-          const replie = !collapsed && pliable && plies.includes(group.title);
+          const replie = !collapsed && pliable && !ouverts.includes(group.title);
           const idListe = `menu-groupe-${group.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
 
           return (

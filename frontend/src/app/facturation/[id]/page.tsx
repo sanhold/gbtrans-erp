@@ -312,7 +312,7 @@ export default function FactureDetailPage() {
           <div className="hidden md:block bg-white rounded-sm border border-gray-300 overflow-x-auto p-4">
             {(() => {
               const d = buildDocData();
-              return d ? <div style={{ position: 'relative', width: '210mm', maxWidth: '100%', minHeight: '293mm', boxSizing: 'border-box', padding: '10mm 12mm', margin: '0 auto', background: '#fff', color: '#16232e', fontFamily: "'Segoe UI',Arial,sans-serif", fontSize: 11 }} dangerouslySetInnerHTML={{ __html: buildProformaHtml(d, undefined, branding || undefined) }} /> : null;
+              return d ? <div style={{ position: 'relative', width: '210mm', maxWidth: '100%', minHeight: '297mm', boxSizing: 'border-box', margin: '0 auto', background: '#fff' }} dangerouslySetInnerHTML={{ __html: buildProformaHtml(d, undefined, branding || undefined) }} /> : null;
             })()}
           </div>
         )}

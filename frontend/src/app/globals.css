@@ -10,6 +10,25 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===== Thèmes de couleur (choisis via « Style du menu », voir lib/styleMenu.ts) : nuit/blanc = défaut, ciel, violet ===== */
+:root, html[data-theme='nuit'], html[data-theme='blanc'] {
+  --p50: 238 243 248; --p100: 215 227 238; --p200: 176 199 221; --p300: 130 165 196; --p400: 86 126 163;
+  --p500: 52 92 128; --p600: 18 49 79; --p700: 15 40 65; --p800: 12 32 53; --p900: 8 21 34;
+  --azure: 31 111 235; --azure-hover: 24 89 194; --azure-tint: 232 240 255; --titre: #12314f; --canvas: 236 239 244;
+}
+html[data-theme='ciel'] {
+  --p50: 239 246 255; --p100: 219 234 254; --p200: 191 219 254; --p300: 147 197 253; --p400: 96 165 250;
+  --p500: 59 130 246; --p600: 31 111 235; --p700: 24 89 194; --p800: 30 64 175; --p900: 30 58 138;
+  --azure: 31 111 235; --azure-hover: 24 89 194; --azure-tint: 232 240 255; --titre: #1859C2; --canvas: 236 239 244;
+}
+html[data-theme='violet'] {
+  /* Palette de l'ancien logiciel GB Trans : bandeau prune, boutons vert-bleu, titres verts, fond vert très clair. */
+  --p50: 246 240 248; --p100: 235 221 240; --p200: 214 187 224; --p300: 185 140 201; --p400: 154 99 174;
+  --p500: 128 72 143; --p600: 107 58 125; --p700: 86 48 106; --p800: 74 42 85; --p900: 52 28 59;
+  --azure: 43 122 120; --azure-hover: 34 95 93; --azure-tint: 221 240 238; --titre: #3F8F4A; --canvas: 230 240 230;
+}
+
+
 @layer base {
   :root {
     --sidebar-width: 260px;
@@ -559,7 +578,7 @@ input[type='number'] {
 .menu-lateral[data-menu='nuit'] .m-it { color: #DCE7FB; }
 .menu-lateral[data-menu='nuit'] .m-it:hover { background: rgba(255,255,255,.09); color: #fff; }
 .menu-lateral[data-menu='nuit'] .m-ico { color: #9DB8E8; }
-.menu-lateral[data-menu='nuit'] .m-it[aria-current='page'] { background: #1F6FEB; color: #fff; box-shadow: 0 4px 12px rgba(31,111,235,.45); }
+.menu-lateral[data-menu='nuit'] .m-it[aria-current='page'] { background: rgb(var(--azure)); color: #fff; box-shadow: 0 4px 12px rgb(var(--azure) / .45); }
 .menu-lateral[data-menu='nuit'] .m-it[aria-current='page'] .m-ico { color: #fff; }
 .menu-lateral[data-menu='nuit'] .m-badge { background: rgba(255,255,255,.14); color: #fff; }
 .menu-lateral[data-menu='nuit'] .m-foot { border-color: rgba(255,255,255,.12); }
@@ -573,21 +592,36 @@ html:not(.dark) .menu-lateral[data-menu='blanc'] .m-it { color: #1E293B; }
 html:not(.dark) .menu-lateral[data-menu='blanc'] .m-it:hover { background: #F1F6FF; }
 html:not(.dark) .menu-lateral[data-menu='blanc'] .m-it[aria-current='page'] { background: #0B2A5B; color: #fff; }
 html:not(.dark) .menu-lateral[data-menu='blanc'] .m-it[aria-current='page'] .m-ico { background: rgba(255,255,255,.18); color: #fff; }
-html:not(.dark) .menu-lateral[data-menu='blanc'] .m-badge { background: #E8F0FF; color: #1A4FB8; }
+html:not(.dark) .menu-lateral[data-menu='blanc'] .m-badge { background: rgb(var(--azure-tint)); color: rgb(var(--p700)); }
 html:not(.dark) .menu-lateral[data-menu='blanc'] .m-it[aria-current='page'] .m-badge { background: rgba(255,255,255,.2); color: #fff; }
 .dark .menu-lateral[data-menu='blanc'] .m-ico { background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
-.dark .menu-lateral[data-menu='blanc'] .m-it[aria-current='page'] { background: #1F6FEB; color: #fff; }
+.dark .menu-lateral[data-menu='blanc'] .m-it[aria-current='page'] { background: rgb(var(--azure)); color: #fff; }
 
 /* 3. Bleu ciel : dégradé clair, page active en carte blanche */
 html:not(.dark) .menu-lateral[data-menu='ciel'] { background: linear-gradient(180deg, #EAF2FF 0%, #F7FAFF 55%, #FFFFFF 100%); border-color: #D5E3FA; }
-html:not(.dark) .menu-lateral[data-menu='ciel'] .m-t { color: #1F6FEB; }
+html:not(.dark) .menu-lateral[data-menu='ciel'] .m-t { color: rgb(var(--azure)); }
 html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it { color: #14305F; }
 html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it:hover { background: rgba(255,255,255,.7); }
-html:not(.dark) .menu-lateral[data-menu='ciel'] .m-ico { color: #1F6FEB; }
-html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] { background: #fff; color: #0B2A5B; font-weight: 700; box-shadow: 0 1px 3px rgba(11,42,91,.12), inset 3px 0 0 #1F6FEB; }
-html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] .m-ico { background: #E8F0FF; color: #1F6FEB; }
-html:not(.dark) .menu-lateral[data-menu='ciel'] .m-badge { background: #1F6FEB; color: #fff; }
-.dark .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] { background: #1F6FEB; color: #fff; }
+html:not(.dark) .menu-lateral[data-menu='ciel'] .m-ico { color: rgb(var(--azure)); }
+html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] { background: #fff; color: #0B2A5B; font-weight: 700; box-shadow: 0 1px 3px rgba(11,42,91,.12), inset 3px 0 0 rgb(var(--azure)); }
+html:not(.dark) .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] .m-ico { background: rgb(var(--azure-tint)); color: rgb(var(--azure)); }
+html:not(.dark) .menu-lateral[data-menu='ciel'] .m-badge { background: rgb(var(--azure)); color: #fff; }
+.dark .menu-lateral[data-menu='ciel'] .m-it[aria-current='page'] { background: rgb(var(--azure)); color: #fff; }
+
+
+/* 4. Violet (ancien logiciel) : menu prune, page active vert-bleu */
+.menu-lateral[data-menu='violet'] { background: linear-gradient(180deg, #4A2A55, #341C3B); border-color: transparent; color: #F3E8F7; }
+.menu-lateral[data-menu='violet'] .m-t { color: #C9A8D6; }
+.menu-lateral[data-menu='violet'] .m-t:hover { color: #E3CDEB; }
+.menu-lateral[data-menu='violet'] .m-it { color: #F3E8F7; }
+.menu-lateral[data-menu='violet'] .m-it:hover { background: rgba(255,255,255,.09); color: #fff; }
+.menu-lateral[data-menu='violet'] .m-ico { color: #E3CDEB; }
+.menu-lateral[data-menu='violet'] .m-it[aria-current='page'] { background: #2B7A78; color: #fff; box-shadow: 0 4px 12px rgba(43,122,120,.5); }
+.menu-lateral[data-menu='violet'] .m-it[aria-current='page'] .m-ico { color: #fff; }
+.menu-lateral[data-menu='violet'] .m-badge { background: rgba(255,255,255,.16); color: #fff; }
+.menu-lateral[data-menu='violet'] .m-foot { border-color: rgba(255,255,255,.12); }
+.menu-lateral[data-menu='violet'] .m-out { color: #FCA5A5; }
+.menu-lateral[data-menu='violet'] .m-out:hover { background: rgba(252,165,165,.12); }
 
 /* Titres de page des écrans qui n'utilisent pas encore PageHeader : même identité (Plus Jakarta Sans, bleu nuit). */
 h1.text-2xl.font-bold,
@@ -595,7 +629,7 @@ h1.text-xl.font-bold {
   font-family: var(--font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
   font-weight: 800;
   letter-spacing: -0.01em;
-  color: #12314f;
+  color: var(--titre);
 }
 .dark h1.text-2xl.font-bold,
 .dark h1.text-xl.font-bold { color: #fff; }

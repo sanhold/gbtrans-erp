@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { getRequiredModule } from '@/lib/permissions';
 import Sidebar from './Sidebar';
-import Header, { getModuleName } from './Header';
+import Header from './Header';
 import SplashLoader from './SplashLoader';
 import TableEnhancer from '@/components/tables/TableEnhancer';
 import BottomNav from './BottomNav';
@@ -66,12 +66,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex min-h-0">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={collapsed} />
       <div className="flex-1 min-w-0 flex flex-col">
-        <nav aria-label="Fil d'Ariane" className="hidden lg:flex items-center gap-2 px-4 lg:px-5 py-2.5 border-b border-gray-200 dark:border-surface-700 text-[11.5px] text-primary-600 dark:text-primary-300">
-          <button onClick={() => router.push('/dashboard')} className="hover:underline" title="Accueil">⌂</button>
-          <span className="text-gray-400">›</span>
-          <span>{getModuleName(pathname)}</span>
-        </nav>
-        <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-5">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-5">
           {authorized ? children : (
             <div className="flex flex-col items-center justify-center h-full min-h-[60vh] text-center gap-3">
               <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
