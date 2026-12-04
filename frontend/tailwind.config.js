@@ -5,7 +5,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        canvas: '#eceff4',
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
         azure: { DEFAULT: 'rgb(var(--azure) / <alpha-value>)', hover: 'rgb(var(--azure-hover) / <alpha-value>)', tint: 'rgb(var(--azure-tint) / <alpha-value>)' },
         primary: {
           50: 'rgb(var(--p50) / <alpha-value>)',
