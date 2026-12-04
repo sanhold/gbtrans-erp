@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import authRoutes from '../modules/auth/auth.routes';
 import dashboardRoutes from '../modules/dashboard/dashboard.routes';
+import directionRoutes from '../modules/direction/direction.routes';
 import dossierRoutes from '../modules/dossiers/dossiers.routes';
 import clientRoutes from '../modules/clients/clients.routes';
 import agencesRoutes from '../modules/agences/agences.routes';
@@ -46,6 +47,7 @@ const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/dashboard', dashboardRoutes);
+router.use('/direction', directionRoutes);
 router.use('/dossiers', dossierRoutes);
 router.use('/clients', clientRoutes);
 router.use('/agences', agencesRoutes);

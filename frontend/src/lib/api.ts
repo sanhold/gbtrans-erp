@@ -85,6 +85,13 @@ export const authApi = {
   confirm2FA: (code: string) => api.post('/auth/confirm-2fa', { code }),
 };
 
+// Module Directeur (pilotage)
+export const directionApi = {
+  synthese: (annee: number) => api.get('/direction/synthese', { params: { annee } }),
+  facturesNormalisees: (params: { annee: number; mois?: number; search?: string; page?: number; limit?: number }) =>
+    api.get('/direction/factures-normalisees', { params }),
+};
+
 // Dashboard API
 export const dashboardApi = {
   stats: (annee?: number) =>

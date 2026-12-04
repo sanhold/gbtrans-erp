@@ -232,6 +232,12 @@ export default function FactureDetailPage() {
   if (!facture) return null;
 
   const lignes = facture.lignes || [];
+  const tvaParTaux: Record<string, { base: number; tva: number }> = {};
+  for (const l of lignes) {
+    if (!(l.estTVA || Number(l.montantTVA) > 0)) continue;
+    const k = String(Number(l.tauxTVA));
+    tvaParTaux[k] = { base: (tvaParTaux[k]?.base || 0) + Number(l.montantHT ?? l.prixUnitaire ?? 0), tva: (tvaParTaux[k]?.tva || 0) + Number(l.montantTVA || 0) };
+  }
   const categories = [...new Set(lignes.map((l: any) => l.categorie))].filter(Boolean) as string[];
   const groupedLignes = categories.map(cat => ({
     categorie: cat,
@@ -405,7 +411,7 @@ export default function FactureDetailPage() {
                       {group.lignes.map((l: any) => { n++; return (
                         <li key={l.id} className="px-3 py-2.5">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-[13px] leading-snug text-gray-800 dark:text-gray-200 min-w-0 break-words"><span className="text-gray-400 mr-1.5">{n}.</span>{l.designation}</p>
+                            <p className="text-[13px] leading-snug text-gray-800 dark:text-gray-200 min-w-0 break-words"><span className="text-gray-400 mr-1.5">{n}.</span>{l.designation}{(l.estTVA || Number(l.montantTVA) > 0) && <span title={`Ligne soumise à la TVA : ${Number(l.tauxTVA)} % = ${fmt(l.montantTVA)} F`} className="ml-1.5 inline-flex items-center rounded bg-amber-100 px-1 py-px align-middle text-[9px] font-extrabold tracking-wide text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">TVA {Number(l.tauxTVA)} % · {fmt(l.montantTVA)}</span>}</p>
                             {isBrouillon && (
                               <button onClick={() => handleDeleteLigne(l.id)} aria-label="Supprimer la ligne" className="text-red-400 hover:text-red-600 p-1 -m-1 flex-shrink-0">
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
@@ -455,7 +461,7 @@ export default function FactureDetailPage() {
                       {group.lignes.map((l: any) => { globalIndex++; return (
                         <tr key={l.id} className="border-t border-surface-100 dark:border-surface-700">
                           <td className="px-2 py-1.5 text-[10px] text-center text-gray-400 dark:text-gray-500">{globalIndex}</td>
-                          <td className="px-2 py-1.5 text-[11px] text-gray-700 dark:text-gray-300">{l.designation}</td>
+                          <td className="px-2 py-1.5 text-[11px] text-gray-700 dark:text-gray-300">{l.designation}{(l.estTVA || Number(l.montantTVA) > 0) && <span title={`Ligne soumise à la TVA : ${Number(l.tauxTVA)} % = ${fmt(l.montantTVA)} F`} className="ml-1.5 inline-flex items-center rounded bg-amber-100 px-1 py-px align-middle text-[9px] font-extrabold tracking-wide text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">TVA {Number(l.tauxTVA)} % · {fmt(l.montantTVA)}</span>}</td>
                           <td className="px-2 py-1.5 text-center font-mono text-[11px] text-gray-500 dark:text-gray-400">{Number(l.quantite || 1)}</td>
                           <td className="px-2 py-1.5 text-right font-mono text-[11px] font-semibold text-gray-900 dark:text-white">
                             {isBrouillon ? (
@@ -494,7 +500,10 @@ export default function FactureDetailPage() {
                   <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TOTAL HT</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantHT)}</td></tr>
                   {facture.montantPrestation ? <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">Montant Prestation</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantPrestation)}</td></tr> : null}
                   {facture.tvaPrestation ? <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA/Prestation</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.tvaPrestation)}</td></tr> : null}
-                  <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA (18%)</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantTVA)}</td></tr>
+                  <tr><td className="px-3 py-1.5 text-gray-500 dark:text-gray-400">TVA</td><td className="px-3 py-1.5 text-right font-mono font-bold text-gray-900 dark:text-white">{fmt(facture.montantTVA)}</td></tr>
+                  {Object.entries(tvaParTaux).map(([taux, v]: any) => (
+                    <tr key={taux}><td className="px-3 py-1 text-[11px] text-amber-700 dark:text-amber-300">dont lignes à {taux} % (base {fmt(v.base)})</td><td className="px-3 py-1 text-right font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">{fmt(v.tva)}</td></tr>
+                  ))}
                   <tr>
                     <td colSpan={2} className="p-0">
                       <div className="bg-gradient-to-br from-primary-600 to-primary-800 text-white flex justify-between px-3 py-2 font-extrabold text-[13px]">
