@@ -4,6 +4,7 @@ import { PaginationParams } from '../../types';
 import { Prisma, StatutFacture, TypeFacture } from '@prisma/client';
 import { STATUTS_DOSSIER_FERME } from '../../utils/dossierGuard';
 import { cacheSociete } from '../../utils/cacheMemoire';
+import { normaliserFactureAuto } from '../comptabilite/fneAuto';
 
 const STATUTS_FACTURE_PAYABLES: StatutFacture[] = ['VALIDEE', 'ENVOYEE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD', 'CONTENTIEUX'];
 const TYPES_FACTURE_PAYABLES: TypeFacture[] = ['FACTURE', 'DIVERSE'];
@@ -240,14 +241,16 @@ export class FacturationService {
     });
   }
 
-  async valider(id: string, societeId: string) {
+  async valider(id: string, societeId: string, auteur?: string | null) {
     const facture = await prisma.facture.findFirst({ where: { id, societeId } });
     if (!facture) throw new Error('Facture non trouvée');
     if (facture.statut !== 'BROUILLON') throw new Error('Seule une facture brouillon peut être validée');
 
-    return prisma.facture.update({
-      where: { id },
-      data: { statut: 'VALIDEE' },
+    // Un numéro de facture normalisée déjà saisi sur le brouillon entre dans la file FNE dès la validation.
+    return prisma.$transaction(async (tx) => {
+      const maj = await tx.facture.update({ where: { id }, data: { statut: 'VALIDEE' } });
+      await normaliserFactureAuto(tx, societeId, id, auteur ?? null);
+      return maj;
     });
   }
 

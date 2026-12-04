@@ -194,9 +194,9 @@ export default function FactureDetailPage() {
     if ((facture.numeroNormalise || '') === numeroNormalise.trim()) return;
     setSavingNumeroNormalise(true);
     try {
-      await facturesApi.updateNumeroNormalise(factureId, numeroNormalise.trim());
+      const r = await facturesApi.updateNumeroNormalise(factureId, numeroNormalise.trim());
       setFacture((prev: any) => prev ? { ...prev, numeroNormalise: numeroNormalise.trim() || null } : prev);
-      toast.success('Numéro de facture normalisée enregistré');
+      toast.success(r.data?.message || 'Numéro de facture normalisée enregistré');
     } catch (e: any) { toast.error(e.response?.data?.message || 'Erreur'); }
     finally { setSavingNumeroNormalise(false); }
   };

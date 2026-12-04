@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { FacturationController } from './facturation.controller';
 import { FacturationService } from './facturation.service';
+import { normaliserFactureAuto } from '../comptabilite/fneAuto';
 import { authenticate, authorize, requireSociete } from '../../middleware/auth';
 import { audit } from '../../middleware/audit';
 import { AuthRequest } from '../../types';
@@ -49,11 +50,18 @@ router.patch('/:id/numero-normalise', authorize('FACTURATION:MODIFIER'), audit('
   try {
     const facture = await prisma.facture.findFirst({ where: { id: req.params.id, societeId: req.user!.societeId } });
     if (!facture) { ApiResponse.notFound(res); return; }
-    const updated = await prisma.facture.update({
-      where: { id: req.params.id },
-      data: { numeroNormalise: req.body.numeroNormalise ? String(req.body.numeroNormalise).trim() : null },
+    const auteur = `${req.user?.prenom || ''} ${req.user?.nom || ''}`.trim() || null;
+    const { updated, cree } = await prisma.$transaction(async (tx) => {
+      const maj = await tx.facture.update({
+        where: { id: req.params.id },
+        data: { numeroNormalise: req.body.numeroNormalise ? String(req.body.numeroNormalise).trim().slice(0, 50) : null },
+      });
+      const r = await normaliserFactureAuto(tx, req.user!.societeId, req.params.id, auteur);
+      return { updated: maj, cree: r.cree };
     });
-    ApiResponse.success(res, updated, 'Numéro de facture normalisée mis à jour');
+    ApiResponse.success(res, updated, cree
+      ? 'Numéro enregistré : la facture normalisée est créée et placée dans les pièces à comptabiliser'
+      : 'Numéro de facture normalisée mis à jour');
   } catch (e: any) { ApiResponse.badRequest(res, e.message); }
 });
 
