@@ -66,6 +66,7 @@ export default function DecisionsTab({ vue, onChange }: { vue: Vue; onChange?: (
 
   const [type, setType] = useState('');
   const [categorie, setCategorie] = useState('');
+  const [toutesCategories, setToutesCategories] = useState(false);
   const [recherche, setRecherche] = useState('');
   const [page, setPage] = useState(1);
   const [resultat, setResultat] = useState<{ cle: string; data: { items: any[]; total: number; compteurs: any } } | null>(null);
@@ -177,15 +178,23 @@ export default function DecisionsTab({ vue, onChange }: { vue: Vue; onChange?: (
 
       {/* Catégories de dépenses (CIE, SODECI, RFCV…) : un clic filtre la liste. */}
       {vue === 'a-decider' && type === 'DEPENSE' && (compteurs?.categories?.length ?? 0) > 1 && (
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible" role="group" aria-label="Catégories de dépenses">
+        <div className="flex items-start gap-2">
+        <div className={`-mx-1 flex min-w-0 flex-1 gap-1.5 px-1 pb-1 ${toutesCategories ? 'flex-wrap' : 'overflow-x-auto'}`} role="group" aria-label="Catégories de dépenses">
           {[{ categorie: '', n: compteurs?.parType?.DEPENSE }, ...(compteurs?.categories ?? [])].map((c: any) => (
             <button key={c.categorie || 'toutes'} type="button" aria-pressed={categorie === c.categorie}
               onClick={() => { setCategorie(c.categorie); setPage(1); setSelection(new Set()); }}
               className={`inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs rounded-full border transition-colors ${categorie === c.categorie ? 'bg-primary-50 border-primary-300 text-primary-700 dark:bg-primary-500/15' : 'border-gray-200 dark:border-surface-600 text-gray-600 hover:border-primary-300'}`}>
               {c.categorie ? <Avatar nom={c.categorie} /> : null}
-              {c.categorie || 'Toutes les catégories'}<span className="text-gray-500">{c.n}</span>
+              {c.categorie || 'Toutes les catégories'}<span className="ml-0.5 tabular-nums text-gray-500">{c.n}</span>
             </button>
           ))}
+        </div>
+        {(compteurs?.categories?.length ?? 0) > 6 && (
+          <button type="button" onClick={() => setToutesCategories(v => !v)}
+            className="flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 px-2.5 py-1 text-xs font-medium text-primary-700 hover:border-primary-300 dark:border-surface-600 dark:text-primary-300">
+            {toutesCategories ? 'Réduire' : `Tout voir (${compteurs.categories.length})`}
+          </button>
+        )}
         </div>
       )}
 
