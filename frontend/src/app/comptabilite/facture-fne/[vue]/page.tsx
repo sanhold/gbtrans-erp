@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import AppLayout from '@/components/layout/AppLayout';
 import PageHeader from '@/components/ui/PageHeader';
+import OngletsRubrique from '@/components/comptabilite/OngletsRubrique';
 import DecisionsTab from '@/components/comptabilite/DecisionsTab';
 import { BASE_FNE, ONGLETS_FNE } from '@/lib/comptaOnglets';
 
@@ -21,7 +22,8 @@ export default function FactureFneVuePage() {
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
           Facture FNE Comptabilité
         </Link>
-        <PageHeader titre={def.libelle} sousTitre="Facture FNE Comptabilité — décidez du sort de chaque transaction" sousTitreMasqueMobile />
+        <OngletsRubrique base={BASE_FNE} defs={ONGLETS_FNE} />
+        <div className="lg:hidden"><PageHeader titre={def.libelle} sousTitre="Facture FNE Comptabilité — décidez du sort de chaque transaction" sousTitreMasqueMobile /></div>
         <DecisionsTab key={def.slug} vue={def.slug as 'a-decider' | 'traitees' | 'corbeille'} />
       </div>
     </AppLayout>
