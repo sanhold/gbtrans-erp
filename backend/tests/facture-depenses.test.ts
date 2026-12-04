@@ -78,4 +78,17 @@ describe('Dépenses du dossier associées à une facture (refacturation)', () =>
     expect(vide.body.data).toHaveLength(0);
     expect((await disponibles()).map(d => d.id)).toContain(dep[2]);
   });
+
+  it('créer un avoir libère automatiquement les dépenses de la facture', async () => {
+    const d = await nouvelleDepense(7000);
+    const f = await creer([d]);
+    expect(f.status).toBe(201);
+    expect((await disponibles()).map(x => x.id)).not.toContain(d);
+    await api().patch(`${FACTURES}/${f.body.data.id}/valider`).set(authHeader(A.token));
+    const av = await api().post(`${FACTURES}/${f.body.data.id}/avoir`).set(authHeader(A.token)).send({ motif: 'Erreur de facturation' });
+    expect(av.status).toBe(201);
+    expect((await disponibles()).map(x => x.id)).toContain(d);
+    const fiche = await api().get(`${FACTURES}/${f.body.data.id}`).set(authHeader(A.token));
+    expect(fiche.body.data.depensesAssociees).toHaveLength(0);
+  });
 });

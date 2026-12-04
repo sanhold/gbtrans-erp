@@ -290,6 +290,9 @@ export class FacturationService {
         throw new Error(`Impossible de créer un avoir sur une facture ${factureOrigine.statut.toLowerCase()}`);
       }
 
+      // Un avoir remet les dépenses associées à disposition d'une nouvelle facture (dans la transaction : annulé en cas d'échec).
+      await tx.depense.updateMany({ where: { factureId: id, societeId }, data: { factureId: null } });
+
       // La TVA peut être portée soit par chaque ligne (tauxTVA > 0, factures saisies
       // directement), soit par une ligne dédiée estTVA:true à côté de lignes de prestation à
       // tauxTVA 0 (factures issues d'une proforma, cf. proformas.routes.ts). Dans ce second
