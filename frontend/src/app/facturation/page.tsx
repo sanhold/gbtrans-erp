@@ -118,22 +118,20 @@ export default function FacturationPage() {
               <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 text-[12.5px] dark:border-surface-600 dark:bg-surface-800"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-500" /><span className="text-gray-500">Proformas</span><b className="tabular-nums text-amber-600">{proformasAttente.length}</b></span>
             </>
           )}
-          actions={
-            <>
-              <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="Rechercher…" className="sm:!w-44" />
-              <Link href="/facturation/nouveau" className="btn-primary hidden lg:inline-flex">+ Nouvelle facture</Link>
-            </>
-          }
+          actions={<Link href="/facturation/nouveau" className="btn-primary hidden lg:inline-flex">+ Nouvelle facture</Link>}
         />
 
         {/* Tabs */}
-        <div className="flex gap-1 bg-gray-100 dark:bg-surface-700 rounded-lg p-1 w-fit">
-          <button onClick={() => setTab('factures')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'factures' ? 'bg-white dark:bg-surface-800 shadow text-primary-600' : 'text-gray-600'}`}>
-            Factures ({total})
-          </button>
-          <button onClick={() => setTab('attente')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'attente' ? 'bg-white dark:bg-surface-800 shadow text-amber-600' : 'text-gray-600'}`}>
-            En attente de facturation ({proformasAttente.length})
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-1 bg-gray-100 dark:bg-surface-700 rounded-lg p-1 w-fit">
+            <button onClick={() => setTab('factures')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'factures' ? 'bg-white dark:bg-surface-800 shadow text-primary-600' : 'text-gray-600'}`}>
+              Factures ({total})
+            </button>
+            <button onClick={() => setTab('attente')} className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === 'attente' ? 'bg-white dark:bg-surface-800 shadow text-amber-600' : 'text-gray-600'}`}>
+              En attente de facturation ({proformasAttente.length})
+            </button>
+          </div>
+          <ChampRecherche value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="N° facture, client, objet…" className="w-full sm:w-72" />
         </div>
 
         {/* Tab Factures */}
