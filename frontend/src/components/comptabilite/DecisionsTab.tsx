@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import EmptyState from '@/components/ui/EmptyState';
 import ListeResponsive from '@/components/tables/ListeResponsive';
@@ -66,7 +66,16 @@ export default function DecisionsTab({ vue, onChange }: { vue: Vue; onChange?: (
 
   const [type, setType] = useState('');
   const [categorie, setCategorie] = useState('');
-  const [toutesCategories, setToutesCategories] = useState(false);
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
+  const refFiltres = useRef<HTMLDivElement>(null);
+  const nbFiltres = (type ? 1 : 0) + (categorie ? 1 : 0);
+  useEffect(() => {
+    if (!filtresOuverts) return;
+    const dehors = (e: MouseEvent | TouchEvent) => { if (refFiltres.current && !refFiltres.current.contains(e.target as Node)) setFiltresOuverts(false); };
+    const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') setFiltresOuverts(false); };
+    document.addEventListener('mousedown', dehors); document.addEventListener('touchstart', dehors); document.addEventListener('keydown', echap);
+    return () => { document.removeEventListener('mousedown', dehors); document.removeEventListener('touchstart', dehors); document.removeEventListener('keydown', echap); };
+  }, [filtresOuverts]);
   const [recherche, setRecherche] = useState('');
   const [page, setPage] = useState(1);
   const [resultat, setResultat] = useState<{ cle: string; data: { items: any[]; total: number; compteurs: any } } | null>(null);
@@ -151,6 +160,61 @@ export default function DecisionsTab({ vue, onChange }: { vue: Vue; onChange?: (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input value={recherche} onChange={e => { setRecherche(e.target.value); setPage(1); setSelection(new Set()); }} placeholder="Rechercher (n°, tiers, FNE…)" className="input-field !w-60 !py-1.5 text-sm" />
+        {vue === 'a-decider' && (
+          <div ref={refFiltres} className="relative">
+            <button type="button" onClick={() => setFiltresOuverts(o => !o)} aria-haspopup="dialog" aria-expanded={filtresOuverts}
+              className={`btn-secondary !py-1.5 text-sm inline-flex items-center gap-1.5 ${nbFiltres ? '!border-primary-300 !text-primary-700' : ''}`}>
+              <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 5h18l-7 8v6l-4-2v-4L3 5z" /></svg>
+              Filtres{nbFiltres > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold leading-5 text-white">{nbFiltres}</span>}
+            </button>
+            {filtresOuverts && (
+              <div role="dialog" aria-label="Filtres" className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,22rem)] rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-surface-600 dark:bg-surface-800">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Type</p>
+                <ul className="space-y-0.5">
+                  {TYPES.map(t => {
+                    const n = t.id ? compteurs?.parType?.[t.id] : compteurs?.aDecider;
+                    const actif = type === t.id;
+                    return (
+                      <li key={t.id}>
+                        <button type="button" aria-pressed={actif} onClick={() => { setType(t.id); setCategorie(''); setPage(1); setSelection(new Set()); if (t.id !== 'DEPENSE') setFiltresOuverts(false); }}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm ${actif ? 'bg-primary-50 font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-white' : 'hover:bg-gray-100 dark:hover:bg-surface-700'}`}>
+                          <span>{t.label}</span><span className="tabular-nums text-xs text-gray-500">{n ?? ''}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {type === 'DEPENSE' && (compteurs?.categories?.length ?? 0) > 1 && (
+                  <>
+                    <p className="mb-1.5 mt-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Catégorie de dépense</p>
+                    <ul className="max-h-64 space-y-0.5 overflow-y-auto" role="group" aria-label="Catégories de dépenses">
+                      {[{ categorie: '', n: compteurs?.parType?.DEPENSE }, ...(compteurs?.categories ?? [])].map((c: any) => {
+                        const actif = categorie === c.categorie;
+                        return (
+                          <li key={c.categorie || 'toutes'}>
+                            <button type="button" aria-pressed={actif} onClick={() => { setCategorie(c.categorie); setPage(1); setSelection(new Set()); setFiltresOuverts(false); }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm ${actif ? 'bg-primary-50 font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-white' : 'hover:bg-gray-100 dark:hover:bg-surface-700'}`}>
+                              <span className="flex min-w-0 items-center gap-2">{c.categorie ? <Avatar nom={c.categorie} /> : null}<span className="truncate">{c.categorie || 'Toutes les catégories'}</span></span>
+                              <span className="tabular-nums text-xs text-gray-500">{c.n}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+                {nbFiltres > 0 && (
+                  <button type="button" onClick={() => { setType(''); setCategorie(''); setPage(1); setSelection(new Set()); setFiltresOuverts(false); }} className="mt-3 w-full rounded-lg border border-gray-200 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-surface-600 dark:text-gray-300 dark:hover:bg-surface-700">Réinitialiser les filtres</button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {vue === 'a-decider' && nbFiltres > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
+            {TYPES.find(t => t.id === type)?.label}{categorie ? ` · ${categorie}` : ''}
+          </span>
+        )}
         {(vue === 'a-decider' || vue === 'corbeille') && peutDecider && items.length > 0 && (
           <button type="button" onClick={basculerTout} className="btn-secondary !py-1.5 text-sm">{toutSelectionne ? 'Tout désélectionner' : 'Tout sélectionner'}</button>
         )}
@@ -161,42 +225,6 @@ export default function DecisionsTab({ vue, onChange }: { vue: Vue; onChange?: (
           <p>Compta Auto reste indépendante de cette file.</p>
         </InfoBulle>
       </div>
-
-      {vue === 'a-decider' && (
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
-          {TYPES.map(t => {
-            const n = t.id ? compteurs?.parType?.[t.id] : compteurs?.aDecider;
-            return (
-              <button key={t.id} onClick={() => { setType(t.id); setCategorie(''); setPage(1); setSelection(new Set()); }}
-                className={`flex-shrink-0 whitespace-nowrap px-2.5 py-1 text-xs rounded-full border transition-colors ${type === t.id ? 'bg-primary-50 border-primary-300 text-primary-700 dark:bg-primary-500/15' : 'border-gray-200 dark:border-surface-600 text-gray-600 hover:border-primary-300'}`}>
-                {t.label}{n != null && <span className="ml-1 text-gray-500">{n}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Catégories de dépenses (CIE, SODECI, RFCV…) : un clic filtre la liste. */}
-      {vue === 'a-decider' && type === 'DEPENSE' && (compteurs?.categories?.length ?? 0) > 1 && (
-        <div className="flex items-start gap-2">
-        <div className={`-mx-1 flex min-w-0 flex-1 gap-1.5 px-1 pb-1 ${toutesCategories ? 'flex-wrap' : 'overflow-x-auto'}`} role="group" aria-label="Catégories de dépenses">
-          {[{ categorie: '', n: compteurs?.parType?.DEPENSE }, ...(compteurs?.categories ?? [])].map((c: any) => (
-            <button key={c.categorie || 'toutes'} type="button" aria-pressed={categorie === c.categorie}
-              onClick={() => { setCategorie(c.categorie); setPage(1); setSelection(new Set()); }}
-              className={`inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs rounded-full border transition-colors ${categorie === c.categorie ? 'bg-primary-50 border-primary-300 text-primary-700 dark:bg-primary-500/15' : 'border-gray-200 dark:border-surface-600 text-gray-600 hover:border-primary-300'}`}>
-              {c.categorie ? <Avatar nom={c.categorie} /> : null}
-              {c.categorie || 'Toutes les catégories'}<span className="ml-0.5 tabular-nums text-gray-500">{c.n}</span>
-            </button>
-          ))}
-        </div>
-        {(compteurs?.categories?.length ?? 0) > 6 && (
-          <button type="button" onClick={() => setToutesCategories(v => !v)}
-            className="flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 px-2.5 py-1 text-xs font-medium text-primary-700 hover:border-primary-300 dark:border-surface-600 dark:text-primary-300">
-            {toutesCategories ? 'Réduire' : `Tout voir (${compteurs.categories.length})`}
-          </button>
-        )}
-        </div>
-      )}
 
       {choisis.length > 0 && peutDecider && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary-200 bg-primary-50/60 dark:bg-primary-500/10 dark:border-primary-500/30 px-3 py-2">

@@ -1,6 +1,7 @@
 'use client';
 
 import PageHeader from '@/components/ui/PageHeader';
+import OngletsRubrique from '@/components/comptabilite/OngletsRubrique';
 import EmptyState from '@/components/ui/EmptyState';
 import ListeResponsive from '@/components/tables/ListeResponsive';
 import BoutonIcone, { IconeValider, IconeSupprimer } from '@/components/tables/BoutonIcone';
@@ -102,6 +103,28 @@ export default function WorkspaceCompta({ source, onglet }: { source: 'REEL' | '
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
           {estReel ? 'Compta Manuelle' : 'Compta Auto'}
         </Link>
+        {/* Ordinateur : onglets + actions sur une seule ligne ; téléphone : titre classique. */}
+        <OngletsRubrique base={estReel ? BASE_REEL : BASE_AUTO} defs={defs} actions={
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <select value={exerciceId} onChange={e => setExerciceId(e.target.value)} className="input-field min-w-0 !w-full sm:!w-auto !py-1.5 text-sm max-w-full">
+              {exercices.length === 0 && <option value="">Aucun exercice</option>}
+              {exercices.map(ex => <option key={ex.id} value={ex.id}>{ex.libelle} ({ex.code}){ex.cloture ? ' — clôturé' : ''}</option>)}
+            </select>
+            <button onClick={() => setShowExerciceModal(true)} className="btn-secondary">+ Nouvel exercice</button>
+            <Link href="/comptabilite/plan-comptable" className="btn-secondary">Paramètres</Link>
+              <InfoBulle titre={estReel ? 'Compta Manuelle' : 'Compta Auto'} cote="gauche" alerte={!estReel}>
+              <p>{estReel
+                ? 'Comptabilisez les pièces en attente ou passez des écritures diverses — même plan comptable que Compta Auto.'
+                : 'Écritures générées et validées automatiquement depuis les factures, paiements et dépenses — même plan comptable que Compta Manuelle.'}</p>
+              {!estReel && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800 dark:border-amber-800 dark:bg-amber-900/10 dark:text-amber-300">
+                  Compta Auto génère et <strong>valide directement</strong> les écritures dans le grand livre partagé (même plan comptable et mêmes journaux que Compta Manuelle). Une même facture, un même paiement ou une même dépense n&apos;est jamais comptabilisé deux fois, qu&apos;il ait été saisi automatiquement ou à la main. Les règles de l&apos;onglet Génération sont un standard SYSCOHADA à faire valider par votre expert-comptable ; les comptes utilisés se règlent dans <Link href="/comptabilite/plan-comptable" className="underline font-medium">Plan comptable</Link>.
+                </p>
+              )}
+            </InfoBulle>
+            </div>
+        } />
+        <div className="lg:hidden">
         <PageHeader
           titre={titrePage}
           sousTitre={estReel ? 'Compta Manuelle' : 'Compta Auto'}
@@ -127,6 +150,7 @@ export default function WorkspaceCompta({ source, onglet }: { source: 'REEL' | '
             </div>
           }
         />
+        </div>
 
         {/* Les pièces à comptabiliser ne dépendent pas d'un exercice : Compta Auto peut en
             déposer avant même qu'un exercice ne soit ouvert. */}
